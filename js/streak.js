@@ -9,6 +9,7 @@ class StreakModule {
     this.totalActiveLabel = document.getElementById('streak-total-active-days');
     this.headerStreakLabel = document.getElementById('header-streak-count');
     this.btnStudiedToday = document.getElementById('btn-check-studied-today');
+    this.currentStreak = 0;
 
     this.init();
   }
@@ -81,6 +82,8 @@ class StreakModule {
           countingStreak = false;
         }
       }
+
+      this.currentStreak = currentConsecutiveStreak;
 
       if (this.headerStreakLabel) {
         this.headerStreakLabel.innerText = `${currentConsecutiveStreak} Day${currentConsecutiveStreak === 1 ? '' : 's'} Streak`;

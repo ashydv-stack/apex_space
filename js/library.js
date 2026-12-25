@@ -1,9 +1,7 @@
 /**
  * Apex Personal Dashboard - Library Module
  * - Digital Textbooks (original)
- * - Notes & Papers Hub: upload notes/QPs to Cloudinary, metadata in Firestore, domain-scoped
- *
- * Uses Firebase Compat SDK (window.fbDb / window.fbAuth)
+ * - Notes & Papers Hub: domain-scoped uploads via AWS Amplify Gen 2 / local demo adapter
  */
 
 const CLOUDINARY_CLOUD = 'w5awgbnp';
@@ -204,7 +202,7 @@ class LibraryModule {
   }
 
   // ─────────────────────────────────────────────
-  // HUB: Subscribe to Firestore (real-time)
+  // HUB: Load domain-scoped uploads (Amplify / local demo)
   // ─────────────────────────────────────────────
   initHub() {
     const domain = this.getVerifiedDomain();
@@ -223,20 +221,8 @@ class LibraryModule {
     const badge = document.getElementById('hub-domain-badge');
     if (badge) badge.textContent = `@${domain}`;
 
-    if (!window.fbDb) return;
-    if (this.hubUnsubscribe) this.hubUnsubscribe();
-
-    this.hubUnsubscribe = window.fbDb
-      .collection('library_uploads')
-      .where('domain', '==', domain)
-      .orderBy('uploadedAt', 'desc')
-      .onSnapshot(
-        (snap) => {
-          this.hubUploads = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          this.renderHubGrid();
-        },
-        (err) => console.error('Hub snapshot error:', err)
-      );
+    this.hubUploads = window.apexAmplify ? window.apexAmplify.listLibraryUploads(domain) : [];
+    this.renderHubGrid();
   }
 
   // ─────────────────────────────────────────────
@@ -258,11 +244,11 @@ class LibraryModule {
     }
     if (empty) empty.style.display = 'none';
 
-    const currentUid = window.fbAuth?.currentUser?.uid;
+    const currentUid = window.apexAmplify?.getCurrentUser()?.uid || localStorage.getItem('apex_anon_uid');
 
     grid.innerHTML = filtered.map(u => {
-      const date = u.uploadedAt?.toDate
-        ? u.uploadedAt.toDate().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+      const date = u.uploadedAt
+        ? new Date(u.uploadedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
         : 'Just now';
       const icon = u.type === 'qpaper' ? '📝' : '📄';
       const typeLabel = u.type === 'qpaper' ? 'Question Paper' : 'Notes';
@@ -306,8 +292,11 @@ class LibraryModule {
     const domain = this.getVerifiedDomain();
     if (!domain) { this.toast('Verify your college email first.', 'error'); return; }
 
-    const user = window.fbAuth?.currentUser;
-    if (!user) { this.toast('You must be signed in to upload.', 'error'); return; }
+    const user = window.apexAmplify?.getCurrentUser() || {
+      uid: localStorage.getItem('apex_anon_uid') || 'guest',
+      displayName: localStorage.getItem('apex_chat_handle') || 'Guest Student',
+      email: localStorage.getItem('apex_college_email') || 'guest@apex.local'
+    };
 
     const title = document.getElementById('hub-title')?.value.trim();
     const subject = document.getElementById('hub-subject')?.value.trim();
@@ -343,27 +332,31 @@ class LibraryModule {
       if (!res.ok) throw new Error(`Cloudinary error ${res.status}`);
       const data = await res.json();
 
-      // 2. Save to Firestore (compat)
+      // 2. Save metadata locally / via Amplify bridge
       const uploaderName = user.displayName ||
         localStorage.getItem('apex_display_name') ||
-        user.email.split('@')[0];
+        (user.email ? user.email.split('@')[0] : 'Student');
 
-      await window.fbDb.collection('library_uploads').add({
-        title,
-        subject,
-        semester: parseInt(semester),
-        type,
-        year,
-        uploaderName,
-        uploaderUid: user.uid,
-        uploaderEmail: localStorage.getItem('apex_college_email') || user.email,
-        domain,
-        downloadUrl: data.secure_url,
-        storagePath: data.public_id,
-        fileName: file.name,
-        fileSize: file.size,
-        uploadedAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
+      if (window.apexAmplify) {
+        window.apexAmplify.addLibraryUpload({
+          title,
+          subject,
+          semester: parseInt(semester),
+          type,
+          year,
+          uploaderName,
+          uploaderUid: user.uid,
+          uploaderEmail: localStorage.getItem('apex_college_email') || user.email,
+          domain,
+          downloadUrl: data.secure_url,
+          storagePath: data.public_id,
+          fileName: file.name,
+          fileSize: file.size,
+          uploadedAt: new Date().toISOString()
+        });
+        this.hubUploads = window.apexAmplify.listLibraryUploads(domain);
+        this.renderHubGrid();
+      }
 
       this.toast(`✅ "${title}" uploaded successfully!`, 'success');
       this.closeUploadModal();
@@ -381,7 +374,11 @@ class LibraryModule {
   async deleteUpload(docId) {
     if (!confirm('Delete this upload? This cannot be undone.')) return;
     try {
-      await window.fbDb.collection('library_uploads').doc(docId).delete();
+      if (window.apexAmplify) {
+        window.apexAmplify.deleteLibraryUpload(docId);
+        this.hubUploads = window.apexAmplify.listLibraryUploads(this.getVerifiedDomain());
+        this.renderHubGrid();
+      }
       this.toast('Deleted.', 'success');
     } catch (err) {
       console.error('Delete error:', err);

@@ -423,55 +423,39 @@ class SongsModule {
   }
 
   async shareTrack(song) {
-    if (!window.fbAuth || !window.fbAuth.currentUser) {
-      alert('Please connect your Apex Cloud account first to share songs with friends!');
-      if (window.authManager) window.authManager.openAuthModal();
-      return;
-    }
-
-    const recipientInput = prompt(
-      `Share "${song.title}" with friends!\n\nEnter recipient:\n- Type "all" for All Friends\n- Or enter a specific friend's email (e.g. friend@example.com)`,
-      'all'
-    );
-
-    if (!recipientInput) return; // User cancelled
-
-    const recipient = recipientInput.trim().toLowerCase();
-    const isAll = recipient === 'all';
-    const user = window.fbAuth.currentUser;
+    const user = window.apexAmplify ? window.apexAmplify.getCurrentUser() : null;
+    const authorName = (user && user.displayName) || localStorage.getItem('apex_chat_handle') || 'Guest Student';
+    const authorId = (user && user.uid) || localStorage.getItem('apex_anon_uid') || 'guest';
 
     try {
-      const shareBtn = document.activeElement;
-      if (shareBtn && shareBtn.classList.contains('share-track-btn')) {
-        shareBtn.disabled = true;
-        shareBtn.innerText = 'Uploading...';
+      let audioUrl = '';
+      if (song.audioBlob && song.audioBlob.size <= 3 * 1024 * 1024) {
+        audioUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(song.audioBlob);
+        });
+      } else if (song.audioBlob) {
+        audioUrl = URL.createObjectURL(song.audioBlob);
       }
 
-      // 1. Upload audio Blob to Firebase Storage
-      const sanitizedName = (song.title || 'track').replace(/[^a-zA-Z0-9_\-]/g, '_');
-      const storagePath = `shared_songs/${user.uid}/${Date.now()}_${sanitizedName}.mp3`;
-      const storageRef = window.fbStorage.ref(storagePath);
-      
-      const snapshot = await storageRef.put(song.blob);
-      const downloadUrl = await snapshot.ref.getDownloadURL();
+      if (window.apexAmplify) {
+        window.apexAmplify.addSharedSong({
+          title: song.title,
+          artist: song.artist || authorName,
+          audioUrl,
+          authorId,
+          authorName,
+          createdAt: new Date().toISOString()
+        });
+      }
 
-      // 2. Add document to Firestore shared_songs
-      const sharedSongDoc = {
-        title: song.title,
-        artist: song.artist || user.displayName || user.email.split('@')[0],
-        audioUrl: downloadUrl,
-        storagePath: storagePath,
-        authorId: user.uid,
-        authorName: user.displayName || user.email.split('@')[0],
-        authorEmail: user.email,
-        sharedWith: isAll ? ['all'] : [recipient],
-        sharedWithEmails: isAll ? ['all'] : [recipient],
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      };
+      if (window.socialModule && typeof window.socialModule.startSharedSongsListener === 'function') {
+        window.socialModule.startSharedSongsListener();
+      }
 
-      await window.fbDb.collection('shared_songs').add(sharedSongDoc);
-
-      alert(`🎵 "${song.title}" successfully shared with ${isAll ? 'all friends' : recipient} in the Social Hub!`);
+      alert(`🎵 "${song.title}" shared to the Social Hub Music Feed!`);
     } catch (err) {
       console.error('Failed to share song:', err);
       alert('Failed to share song: ' + err.message);

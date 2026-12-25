@@ -1,0 +1,913 @@
+/**
+ * Apex Space - AWS Amplify Gen 2 Client Bridge & Guest/Demo Mode Engine
+ *
+ * Connects the Vanilla JS frontend to AWS Amplify Gen 2 resources:
+ *   - Auth:    Cognito Email/Password (amplify/auth/resource.ts)
+ *   - Data:    AppSync GraphQL models (amplify/data/resource.ts):
+ *                * Message (id, senderName, text, theme, createdAt)
+ *                * LeaderboardEntry (id, username, githubScore, leetcodeScore, hackerrankScore, tryhackmeScore, apexScore, updatedAt)
+ *                * UserBackup (id, owner, backupKey, updatedAt)
+ *   - Storage: S3 bucket apexSpaceBackups scoped to backups/{entity_id}/*
+ *
+ * Frictionless Guest / Demo Mode:
+ *   When `window.AMPLIFY_OUTPUTS` is not injected (local preview / first visit),
+ *   the app runs immediately with pre-seeded demo data, zero login wall, zero
+ *   network 404s, and zero console errors.
+ */
+
+(function () {
+  'use strict';
+
+  // Safe default so admin role checks never throw on undefined
+  window.ADMIN_EMAIL = window.ADMIN_EMAIL || '';
+
+  const DEMO_STORAGE_KEYS = {
+    seeded: 'apex_demo_seeded_v1',
+    messages: 'apex_amplify_demo_messages_v1',
+    rooms: 'apex_amplify_demo_rooms_v1',
+    leaderboard: 'apex_amplify_demo_leaderboard_v1',
+    backups: 'apex_amplify_demo_backups_v1',
+    sharedNotes: 'apex_amplify_demo_shared_notes_v1',
+    sharedSongs: 'apex_amplify_demo_shared_songs_v1',
+    libraryUploads: 'apex_amplify_demo_library_uploads_v1',
+    sessionUser: 'apex_amplify_demo_user_v1'
+  };
+
+  function safeJsonParse(raw, fallback) {
+    try {
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function safeJsonSave(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
+  }
+
+  function isoMinutesAgo(minutes) {
+    return new Date(Date.now() - minutes * 60 * 1000).toISOString();
+  }
+
+  function getDefaultDemoMessages() {
+    return [
+      {
+        id: 'demo_msg_1',
+        roomId: 'general_lounge',
+        senderId: 'demo_aria',
+        senderName: 'Aria Vance',
+        text: 'Welcome to the Apex Space Social Lounge! Try switching themes (Obsidian, Gold Horizon, Velvet Pink) to see your AI companion transform.',
+        theme: 'obsidian',
+        createdAt: isoMinutesAgo(48)
+      },
+      {
+        id: 'demo_msg_2',
+        roomId: 'general_lounge',
+        senderId: 'demo_kabir',
+        senderName: 'Kabir Mehta',
+        text: 'Just finished 3 LeetCode Mediums on Graphs and logged my study streak 🔥 Anyone grinding System Design tonight?',
+        theme: 'gold',
+        createdAt: isoMinutesAgo(27)
+      },
+      {
+        id: 'demo_msg_3',
+        roomId: 'general_lounge',
+        senderId: 'demo_maya',
+        senderName: 'Maya Lin',
+        text: 'Listening to lo-fi beats on the Web Audio vinyl player while reviewing OS notes. Zero distractions, pure flow ✨',
+        theme: 'lavender',
+        createdAt: isoMinutesAgo(14)
+      },
+      {
+        id: 'demo_msg_4',
+        roomId: 'general_lounge',
+        senderId: 'demo_system',
+        senderName: 'Apex Space',
+        text: 'You are exploring in Guest Demo Mode — no login required! Messages posted here persist locally until you connect an AWS Amplify backend.',
+        theme: 'obsidian',
+        createdAt: isoMinutesAgo(5)
+      },
+      {
+        id: 'demo_ann_1',
+        roomId: 'announcements',
+        senderId: 'demo_system',
+        senderName: 'Apex Space',
+        text: 'Apex Space is now powered by AWS Amplify Gen 2 (Cognito + AppSync + S3 apexSpaceBackups) with a privacy-first IndexedDB engine.',
+        theme: 'obsidian',
+        createdAt: isoMinutesAgo(120)
+      }
+    ];
+  }
+
+  function getDefaultDemoRooms() {
+    return [
+      {
+        id: 'general_lounge',
+        name: '🌐 General Lounge',
+        description: 'Public community hangout for all Apex Space friends',
+        type: 'group',
+        icon: '🌐',
+        createdBy: 'system',
+        createdByName: 'Apex Space',
+        members: ['all'],
+        lastMessage: 'You are exploring in Guest Demo Mode — no login required!',
+        lastMessageSender: 'Apex Space',
+        lastMessageTime: isoMinutesAgo(5),
+        createdAt: isoMinutesAgo(1440)
+      },
+      {
+        id: 'announcements',
+        name: '📢 Official Announcements',
+        description: 'Official announcements and Amplify Gen 2 updates.',
+        type: 'group',
+        icon: '📢',
+        createdBy: 'system',
+        createdByName: 'Apex Space',
+        members: ['all'],
+        lastMessage: 'Apex Space is now powered by AWS Amplify Gen 2!',
+        lastMessageSender: 'Apex Space',
+        lastMessageTime: isoMinutesAgo(120),
+        createdAt: isoMinutesAgo(2880)
+      }
+    ];
+  }
+
+  function getDefaultDemoLeaderboard() {
+    return [
+      {
+        id: 'demo_lb_1',
+        username: 'Aria Vance',
+        collegeDomain: 'mit.edu',
+        githubScore: 420,
+        leetcodeScore: 1450,
+        hackerrankScore: 280,
+        tryhackmeScore: 360,
+        streakDays: 21,
+        apexScore: 2930,
+        github: 'aria-vance',
+        leetcode: 'ariavance',
+        hackerrank: 'ariavance',
+        tryhackme: 'ariavance',
+        updatedAt: isoMinutesAgo(30)
+      },
+      {
+        id: 'demo_lb_2',
+        username: 'Kabir Mehta',
+        collegeDomain: 'iitd.ac.in',
+        githubScore: 360,
+        leetcodeScore: 1210,
+        hackerrankScore: 240,
+        tryhackmeScore: 270,
+        streakDays: 14,
+        apexScore: 2360,
+        github: 'kabir-dev',
+        leetcode: 'kabirmehta',
+        hackerrank: 'kabirmehta',
+        tryhackme: 'kabirmehta',
+        updatedAt: isoMinutesAgo(75)
+      },
+      {
+        id: 'demo_lb_3',
+        username: 'Maya Lin',
+        collegeDomain: 'stanford.edu',
+        githubScore: 315,
+        leetcodeScore: 980,
+        hackerrankScore: 210,
+        tryhackmeScore: 300,
+        streakDays: 12,
+        apexScore: 2045,
+        github: 'mayalin-code',
+        leetcode: 'mayalin',
+        hackerrank: 'mayalin',
+        tryhackme: 'mayalin',
+        updatedAt: isoMinutesAgo(140)
+      },
+      {
+        id: 'demo_lb_4',
+        username: 'Rohan Sharma',
+        collegeDomain: 'bits-pilani.ac.in',
+        githubScore: 255,
+        leetcodeScore: 840,
+        hackerrankScore: 190,
+        tryhackmeScore: 210,
+        streakDays: 9,
+        apexScore: 1675,
+        github: 'rohan-sh',
+        leetcode: 'rohansharma',
+        hackerrank: 'rohansharma',
+        tryhackme: 'rohansharma',
+        updatedAt: isoMinutesAgo(240)
+      }
+    ];
+  }
+
+  function getDefaultDemoSharedNotes() {
+    return [
+      {
+        id: 'demo_post_1',
+        title: 'Dynamic Programming Cheat Sheet',
+        content: '1. Define the state clearly.\n2. Write the recurrence relation.\n3. Identify base cases.\n4. Memoize top-down, then optimize bottom-up space!',
+        authorId: 'demo_kabir',
+        authorName: 'Kabir Mehta',
+        createdAt: isoMinutesAgo(180)
+      },
+      {
+        id: 'demo_post_2',
+        title: 'AWS Amplify Gen 2 Quick Notes',
+        content: 'Code-first TypeScript backend:\n- amplify/auth/resource.ts (Cognito Email/Password)\n- amplify/data/resource.ts (Message, LeaderboardEntry, UserBackup)\n- amplify/storage/resource.ts (apexSpaceBackups S3 bucket)',
+        authorId: 'demo_aria',
+        authorName: 'Aria Vance',
+        createdAt: isoMinutesAgo(360)
+      }
+    ];
+  }
+
+  class ApexAmplifyClient {
+    constructor() {
+      this.outputs = window.AMPLIFY_OUTPUTS || null;
+      this.isConfigured = Boolean(this.outputs && this.outputs.data && this.outputs.data.url);
+      this.mode = this.isConfigured ? 'amplify' : 'guest-demo';
+      this.authListeners = new Set();
+      this.messageListeners = new Set();
+      this.demoSeedPromise = null;
+
+      this.ensureDemoLocalData();
+      this.demoSeedPromise = this.seedIndexedDBDemoData();
+    }
+
+    configure(outputs) {
+      this.outputs = outputs || null;
+      this.isConfigured = Boolean(this.outputs && this.outputs.data && this.outputs.data.url);
+      this.mode = this.isConfigured ? 'amplify' : 'guest-demo';
+    }
+
+    ensureDemoLocalData() {
+      if (!localStorage.getItem(DEMO_STORAGE_KEYS.messages)) {
+        safeJsonSave(DEMO_STORAGE_KEYS.messages, getDefaultDemoMessages());
+      }
+      if (!localStorage.getItem(DEMO_STORAGE_KEYS.rooms)) {
+        safeJsonSave(DEMO_STORAGE_KEYS.rooms, getDefaultDemoRooms());
+      }
+      if (!localStorage.getItem(DEMO_STORAGE_KEYS.leaderboard)) {
+        safeJsonSave(DEMO_STORAGE_KEYS.leaderboard, getDefaultDemoLeaderboard());
+      }
+      if (!localStorage.getItem(DEMO_STORAGE_KEYS.sharedNotes)) {
+        safeJsonSave(DEMO_STORAGE_KEYS.sharedNotes, getDefaultDemoSharedNotes());
+      }
+      if (!localStorage.getItem(DEMO_STORAGE_KEYS.sharedSongs)) {
+        safeJsonSave(DEMO_STORAGE_KEYS.sharedSongs, []);
+      }
+      if (!localStorage.getItem(DEMO_STORAGE_KEYS.backups)) {
+        safeJsonSave(DEMO_STORAGE_KEYS.backups, []);
+      }
+    }
+
+    async seedIndexedDBDemoData() {
+      if (!window.db || localStorage.getItem(DEMO_STORAGE_KEYS.seeded) === 'true') {
+        return false;
+      }
+
+      try {
+        await window.db.init();
+        const existingStreak = await window.db.getAll('streak');
+
+        if (existingStreak.length === 0) {
+          const today = new Date();
+          const toKey = (d) => d.toISOString().split('T')[0];
+
+          // Seed a 12-day active consecutive streak ending today
+          for (let i = 0; i < 12; i++) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - i);
+            const activities = i % 3 === 0
+              ? ['studied', 'diary', 'work']
+              : (i % 2 === 0 ? ['studied', 'diary'] : ['studied']);
+            await window.db.put('streak', { date: toKey(d), activities });
+          }
+
+          // Seed additional historical active days over the past 10 weeks
+          const historicalOffsets = [15, 16, 17, 19, 20, 22, 23, 25, 28, 30, 31, 35, 38, 42, 44, 48, 52, 56, 61, 67];
+          for (let idx = 0; idx < historicalOffsets.length; idx++) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - historicalOffsets[idx]);
+            const activities = idx % 4 === 0 ? ['studied', 'diary', 'work'] : ['studied'];
+            await window.db.put('streak', { date: toKey(d), activities });
+          }
+        }
+
+        // Seed starter goals only if empty (powers Local Smart Mode AI responses)
+        const existingGoals = await window.db.getAll('goals');
+        if (existingGoals.length === 0) {
+          await window.db.put('goals', {
+            title: 'Complete AWS Amplify Gen 2 Migration',
+            description: 'Move Auth, Data, and S3 apexSpaceBackups off legacy services with Guest Demo Mode.',
+            progress: 80,
+            createdAt: new Date().toISOString()
+          });
+          await window.db.put('goals', {
+            title: 'Solve 50 LeetCode Medium Problems',
+            description: 'Focus on Graphs, Dynamic Programming, and Sliding Window patterns.',
+            progress: 46,
+            createdAt: new Date().toISOString()
+          });
+        }
+
+        // Seed starter work log entries only if empty
+        const existingWork = await window.db.getAll('worklog');
+        if (existingWork.length === 0) {
+          const todayStr = new Date().toISOString().split('T')[0];
+          const yesterday = new Date();
+          yesterday.setDate(yesterday.getDate() - 1);
+          const yStr = yesterday.toISOString().split('T')[0];
+
+          await window.db.put('worklog', {
+            title: 'Reviewed System Design & Graph BFS Notes',
+            tag: 'college',
+            date: todayStr,
+            description: 'Summarized shortest-path patterns and practiced 2 timed problems.',
+            createdAt: new Date().toISOString()
+          });
+          await window.db.put('worklog', {
+            title: 'Built Local-First IndexedDB Backup Flow',
+            tag: 'project',
+            date: yStr,
+            description: 'Verified export/backup compatibility with S3 backups/{entity_id}/*.',
+            createdAt: yesterday.toISOString()
+          });
+        }
+
+        localStorage.setItem(DEMO_STORAGE_KEYS.seeded, 'true');
+
+        // Refresh UI modules that may have rendered before seeding completed
+        if (window.streakModule && typeof window.streakModule.renderHeatmap === 'function') {
+          await window.streakModule.renderHeatmap();
+        }
+        if (window.goalsModule && typeof window.goalsModule.renderGoals === 'function') {
+          await window.goalsModule.renderGoals();
+        }
+        if (window.worklogModule && typeof window.worklogModule.renderWorklogs === 'function') {
+          await window.worklogModule.renderWorklogs();
+        }
+
+        return true;
+      } catch (err) {
+        console.warn('Demo seed skipped:', err);
+        return false;
+      }
+    }
+
+    // ─────────────────────────────────────────────
+    // GraphQL Transport (when Amplify outputs are present)
+    // ─────────────────────────────────────────────
+    async graphql(query, variables = {}, authMode = 'identityPool') {
+      if (!this.isConfigured || !this.outputs?.data?.url) {
+        throw new Error('Amplify backend not configured.');
+      }
+
+      const headers = { 'Content-Type': 'application/json' };
+      const session = this.getCurrentUser();
+      if (authMode === 'userPool' && session?.idToken) {
+        headers.Authorization = session.idToken;
+      } else if (this.outputs.data.api_key) {
+        headers['x-api-key'] = this.outputs.data.api_key;
+      }
+
+      const res = await fetch(this.outputs.data.url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ query, variables })
+      });
+
+      const json = await res.json();
+      if (json.errors && json.errors.length > 0) {
+        throw new Error(json.errors[0].message || 'GraphQL request failed');
+      }
+      return json.data;
+    }
+
+    // ─────────────────────────────────────────────
+    // Auth Interface (Cognito Email/Password or Local Session)
+    // ─────────────────────────────────────────────
+    getCurrentUser() {
+      return safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.sessionUser), null);
+    }
+
+    onAuthStateChanged(callback) {
+      if (typeof callback !== 'function') return () => {};
+      this.authListeners.add(callback);
+      callback(this.getCurrentUser());
+      return () => this.authListeners.delete(callback);
+    }
+
+    emitAuthState() {
+      const user = this.getCurrentUser();
+      this.authListeners.forEach((cb) => {
+        try {
+          cb(user);
+        } catch (err) {
+          console.warn('Auth listener warning:', err);
+        }
+      });
+    }
+
+    async signIn({ email, password }) {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail || !password) {
+        throw new Error('Please enter both your email and password.');
+      }
+
+      if (this.isConfigured && this.outputs?.auth?.user_pool_client_id && this.outputs?.auth?.aws_region) {
+        const endpoint = `https://cognito-idp.${this.outputs.auth.aws_region}.amazonaws.com/`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-amz-json-1.1',
+            'X-Amz-Target': 'AWSCognitoIdentityProviderService.InitiateAuth'
+          },
+          body: JSON.stringify({
+            AuthFlow: 'USER_PASSWORD_AUTH',
+            ClientId: this.outputs.auth.user_pool_client_id,
+            AuthParameters: { USERNAME: cleanEmail, PASSWORD: password }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || data.__type) {
+          throw new Error(data.message || 'Invalid email or password.');
+        }
+        const idToken = data.AuthenticationResult?.IdToken || '';
+        const payload = idToken ? safeJsonParse(atob(idToken.split('.')[1] || ''), {}) : {};
+        const user = {
+          uid: payload.sub || `cognito_${Date.now()}`,
+          email: payload.email || cleanEmail,
+          displayName: payload.name || cleanEmail.split('@')[0],
+          photoURL: '',
+          emailVerified: Boolean(payload.email_verified),
+          idToken,
+          provider: 'cognito'
+        };
+        safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, user);
+        this.emitAuthState();
+        return user;
+      }
+
+      // Guest / Demo local session (no backend required)
+      const user = {
+        uid: `demo_${cleanEmail.replace(/[^a-z0-9]/g, '_').slice(0, 24)}`,
+        email: cleanEmail,
+        displayName: localStorage.getItem('apex_chat_handle') || cleanEmail.split('@')[0],
+        photoURL: localStorage.getItem('apex_user_avatar') || '',
+        emailVerified: this.isEduEmail(cleanEmail),
+        provider: 'local-demo'
+      };
+      safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, user);
+      this.emitAuthState();
+      return user;
+    }
+
+    async signUp({ email, password, name }) {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const displayName = String(name || '').trim() || cleanEmail.split('@')[0];
+      if (!cleanEmail || !password || password.length < 6) {
+        throw new Error('Please provide a valid email and a password of at least 6 characters.');
+      }
+
+      if (this.isConfigured && this.outputs?.auth?.user_pool_client_id && this.outputs?.auth?.aws_region) {
+        const endpoint = `https://cognito-idp.${this.outputs.auth.aws_region}.amazonaws.com/`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-amz-json-1.1',
+            'X-Amz-Target': 'AWSCognitoIdentityProviderService.SignUp'
+          },
+          body: JSON.stringify({
+            ClientId: this.outputs.auth.user_pool_client_id,
+            Username: cleanEmail,
+            Password: password,
+            UserAttributes: [
+              { Name: 'email', Value: cleanEmail },
+              { Name: 'name', Value: displayName }
+            ]
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || data.__type) {
+          throw new Error(data.message || 'Could not create account.');
+        }
+        return {
+          user: {
+            uid: data.UserSub || `cognito_${Date.now()}`,
+            email: cleanEmail,
+            displayName,
+            emailVerified: false,
+            provider: 'cognito'
+          },
+          needsConfirmation: !data.UserConfirmed
+        };
+      }
+
+      const user = {
+        uid: `demo_${cleanEmail.replace(/[^a-z0-9]/g, '_').slice(0, 24)}`,
+        email: cleanEmail,
+        displayName,
+        photoURL: localStorage.getItem('apex_user_avatar') || '',
+        emailVerified: this.isEduEmail(cleanEmail),
+        provider: 'local-demo'
+      };
+      if (displayName) {
+        localStorage.setItem('apex_chat_handle', displayName);
+      }
+      safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, user);
+      this.emitAuthState();
+      return { user, needsConfirmation: false };
+    }
+
+    async updateProfile({ displayName, photoURL }) {
+      const user = this.getCurrentUser();
+      if (!user) return null;
+      const updated = {
+        ...user,
+        displayName: displayName || user.displayName,
+        photoURL: photoURL !== undefined ? photoURL : user.photoURL
+      };
+      safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, updated);
+      this.emitAuthState();
+      return updated;
+    }
+
+    async signOut() {
+      localStorage.removeItem(DEMO_STORAGE_KEYS.sessionUser);
+      this.emitAuthState();
+    }
+
+    isEduEmail(email) {
+      if (!email) return false;
+      const domain = (email.split('@')[1] || '').toLowerCase();
+      return domain.endsWith('.edu.in') || domain.endsWith('.edu') || domain.endsWith('.ac.in') || domain.includes('.edu.') || domain.includes('.ac.');
+    }
+
+    // ─────────────────────────────────────────────
+    // Data Models (Message, LeaderboardEntry, UserBackup)
+    // ─────────────────────────────────────────────
+    async listMessages(roomId = 'general_lounge') {
+      if (this.isConfigured) {
+        try {
+          const data = await this.graphql(
+            `query ListMessages {
+              listMessages {
+                items { id senderName text theme createdAt }
+              }
+            }`,
+            {},
+            'identityPool'
+          );
+          const items = (data?.listMessages?.items || []).map((m) => ({
+            ...m,
+            roomId: m.roomId || 'general_lounge'
+          }));
+          if (items.length > 0) {
+            return items.filter((m) => !roomId || m.roomId === roomId);
+          }
+        } catch (err) {
+          console.warn('Amplify Message.list fallback to demo data:', err.message);
+        }
+      }
+
+      const all = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.messages), getDefaultDemoMessages());
+      return all.filter((m) => (m.roomId || 'general_lounge') === roomId);
+    }
+
+    async createMessage(input) {
+      const activeTheme = input.theme || document.documentElement.getAttribute('data-theme') || 'obsidian';
+      const record = {
+        id: input.id || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        roomId: input.roomId || 'general_lounge',
+        senderId: input.senderId || 'guest',
+        senderName: input.senderName || 'Guest',
+        text: input.text || '',
+        theme: activeTheme,
+        attachment: input.attachment || null,
+        poll: input.poll || null,
+        replyTo: input.replyTo || null,
+        reactions: input.reactions || {},
+        isAnonymous: Boolean(input.isAnonymous),
+        hideAdminBadge: Boolean(input.hideAdminBadge),
+        createdAt: input.createdAt || new Date().toISOString()
+      };
+
+      if (this.isConfigured && this.getCurrentUser()?.idToken) {
+        try {
+          await this.graphql(
+            `mutation CreateMessage($input: CreateMessageInput!) {
+              createMessage(input: $input) { id senderName text theme createdAt }
+            }`,
+            {
+              input: {
+                id: record.id,
+                senderName: record.senderName,
+                text: record.text,
+                theme: record.theme,
+                createdAt: record.createdAt
+              }
+            },
+            'userPool'
+          );
+        } catch (err) {
+          console.warn('Amplify Message.create stored locally:', err.message);
+        }
+      }
+
+      const all = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.messages), getDefaultDemoMessages());
+      all.push(record);
+      safeJsonSave(DEMO_STORAGE_KEYS.messages, all.slice(-200));
+
+      // Update room preview
+      const rooms = this.listRooms();
+      const room = rooms.find((r) => r.id === record.roomId);
+      if (room) {
+        const preview = record.attachment
+          ? (record.attachment.type === 'sticker' ? '✨ Sticker' : '📎 Attachment')
+          : (record.poll ? '📊 Poll' : record.text);
+        room.lastMessage = preview.length > 50 ? preview.slice(0, 50) + '...' : preview;
+        room.lastMessageSender = record.senderName;
+        room.lastMessageTime = record.createdAt;
+        safeJsonSave(DEMO_STORAGE_KEYS.rooms, rooms);
+      }
+
+      this.notifyMessageListeners(record.roomId);
+      return record;
+    }
+
+    updateMessage(roomId, msgId, updater) {
+      const all = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.messages), getDefaultDemoMessages());
+      const idx = all.findIndex((m) => m.id === msgId && (m.roomId || 'general_lounge') === roomId);
+      if (idx === -1) return null;
+      all[idx] = typeof updater === 'function' ? updater({ ...all[idx] }) : { ...all[idx], ...updater };
+      safeJsonSave(DEMO_STORAGE_KEYS.messages, all);
+      this.notifyMessageListeners(roomId);
+      return all[idx];
+    }
+
+    deleteMessage(roomId, msgId) {
+      const all = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.messages), getDefaultDemoMessages());
+      const filtered = all.filter((m) => !(m.id === msgId && (m.roomId || 'general_lounge') === roomId));
+      safeJsonSave(DEMO_STORAGE_KEYS.messages, filtered);
+      this.notifyMessageListeners(roomId);
+    }
+
+    clearRoomMessages(roomId) {
+      const all = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.messages), getDefaultDemoMessages());
+      const filtered = all.filter((m) => (m.roomId || 'general_lounge') !== roomId);
+      safeJsonSave(DEMO_STORAGE_KEYS.messages, filtered);
+      this.notifyMessageListeners(roomId);
+    }
+
+    onMessagesChanged(callback) {
+      if (typeof callback !== 'function') return () => {};
+      this.messageListeners.add(callback);
+      return () => this.messageListeners.delete(callback);
+    }
+
+    notifyMessageListeners(roomId) {
+      this.messageListeners.forEach((cb) => {
+        try {
+          cb(roomId);
+        } catch (err) {
+          console.warn('Message listener warning:', err);
+        }
+      });
+    }
+
+    listRooms() {
+      const rooms = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.rooms), getDefaultDemoRooms());
+      return rooms.length > 0 ? rooms : getDefaultDemoRooms();
+    }
+
+    saveRoom(room) {
+      const rooms = this.listRooms();
+      const idx = rooms.findIndex((r) => r.id === room.id);
+      if (idx >= 0) {
+        rooms[idx] = { ...rooms[idx], ...room };
+      } else {
+        rooms.push(room);
+      }
+      safeJsonSave(DEMO_STORAGE_KEYS.rooms, rooms);
+      return room;
+    }
+
+    deleteRoom(roomId) {
+      const rooms = this.listRooms().filter((r) => r.id !== roomId);
+      safeJsonSave(DEMO_STORAGE_KEYS.rooms, rooms);
+      this.clearRoomMessages(roomId);
+    }
+
+    async listLeaderboardEntries() {
+      if (this.isConfigured) {
+        try {
+          const data = await this.graphql(
+            `query ListLeaderboardEntries {
+              listLeaderboardEntries {
+                items {
+                  id
+                  username
+                  githubScore
+                  leetcodeScore
+                  hackerrankScore
+                  tryhackmeScore
+                  apexScore
+                  updatedAt
+                }
+              }
+            }`,
+            {},
+            'identityPool'
+          );
+          const items = data?.listLeaderboardEntries?.items || [];
+          if (items.length > 0) {
+            return items.sort((a, b) => (b.apexScore || 0) - (a.apexScore || 0));
+          }
+        } catch (err) {
+          console.warn('Amplify LeaderboardEntry.list fallback to demo data:', err.message);
+        }
+      }
+
+      const entries = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.leaderboard), getDefaultDemoLeaderboard());
+      return entries.sort((a, b) => (b.apexScore || 0) - (a.apexScore || 0));
+    }
+
+    async upsertLeaderboardEntry(entry) {
+      const record = {
+        id: entry.id || `lb_${Date.now()}`,
+        username: entry.username || 'Apex Student',
+        collegeDomain: entry.collegeDomain || '',
+        github: entry.github || '',
+        leetcode: entry.leetcode || '',
+        hackerrank: entry.hackerrank || '',
+        tryhackme: entry.tryhackme || '',
+        codechef: entry.codechef || '',
+        githubScore: Number(entry.githubScore) || 0,
+        leetcodeScore: Number(entry.leetcodeScore) || 0,
+        hackerrankScore: Number(entry.hackerrankScore) || 0,
+        tryhackmeScore: Number(entry.tryhackmeScore) || 0,
+        streakDays: Number(entry.streakDays) || 0,
+        apexScore: Number(entry.apexScore) || 0,
+        updatedAt: new Date().toISOString()
+      };
+
+      if (this.isConfigured && this.getCurrentUser()?.idToken) {
+        try {
+          await this.graphql(
+            `mutation CreateLeaderboardEntry($input: CreateLeaderboardEntryInput!) {
+              createLeaderboardEntry(input: $input) {
+                id username githubScore leetcodeScore hackerrankScore tryhackmeScore apexScore updatedAt
+              }
+            }`,
+            {
+              input: {
+                id: record.id,
+                username: record.username,
+                githubScore: record.githubScore,
+                leetcodeScore: record.leetcodeScore,
+                hackerrankScore: record.hackerrankScore,
+                tryhackmeScore: record.tryhackmeScore,
+                apexScore: record.apexScore,
+                updatedAt: record.updatedAt
+              }
+            },
+            'userPool'
+          );
+        } catch (err) {
+          console.warn('Amplify LeaderboardEntry upsert stored locally:', err.message);
+        }
+      }
+
+      const entries = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.leaderboard), getDefaultDemoLeaderboard());
+      const idx = entries.findIndex((e) => e.id === record.id || e.username === record.username);
+      if (idx >= 0) {
+        entries[idx] = { ...entries[idx], ...record };
+      } else {
+        entries.push(record);
+      }
+      safeJsonSave(DEMO_STORAGE_KEYS.leaderboard, entries);
+      return record;
+    }
+
+    // Shared Feed Posts (Local / Demo mode support)
+    listSharedNotes() {
+      return safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.sharedNotes), getDefaultDemoSharedNotes());
+    }
+
+    addSharedNote(note) {
+      const notes = this.listSharedNotes();
+      const record = {
+        ...note,
+        id: note.id || `post_${Date.now()}`,
+        createdAt: note.createdAt || new Date().toISOString()
+      };
+      notes.unshift(record);
+      safeJsonSave(DEMO_STORAGE_KEYS.sharedNotes, notes);
+      return record;
+    }
+
+    deleteSharedNote(id) {
+      const notes = this.listSharedNotes().filter((n) => n.id !== id);
+      safeJsonSave(DEMO_STORAGE_KEYS.sharedNotes, notes);
+    }
+
+    // Shared Songs Feed (Local / Demo mode support)
+    listSharedSongs() {
+      return safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.sharedSongs), []);
+    }
+
+    addSharedSong(song) {
+      const songs = this.listSharedSongs();
+      const record = {
+        ...song,
+        id: song.id || `song_${Date.now()}`,
+        createdAt: song.createdAt || new Date().toISOString()
+      };
+      songs.unshift(record);
+      safeJsonSave(DEMO_STORAGE_KEYS.sharedSongs, songs);
+      return record;
+    }
+
+    deleteSharedSong(id) {
+      const songs = this.listSharedSongs().filter((s) => s.id !== id);
+      safeJsonSave(DEMO_STORAGE_KEYS.sharedSongs, songs);
+    }
+
+    // Library Hub Uploads (Local / Demo mode support)
+    listLibraryUploads(domain) {
+      const all = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.libraryUploads), []);
+      return domain ? all.filter((u) => (u.domain || '').toLowerCase() === domain.toLowerCase()) : all;
+    }
+
+    addLibraryUpload(upload) {
+      const all = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.libraryUploads), []);
+      const record = {
+        ...upload,
+        id: upload.id || `lib_${Date.now()}`,
+        uploadedAt: upload.uploadedAt || new Date().toISOString()
+      };
+      all.unshift(record);
+      safeJsonSave(DEMO_STORAGE_KEYS.libraryUploads, all);
+      return record;
+    }
+
+    deleteLibraryUpload(id) {
+      const all = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.libraryUploads), []);
+      safeJsonSave(DEMO_STORAGE_KEYS.libraryUploads, all.filter((u) => u.id !== id));
+    }
+
+    // ─────────────────────────────────────────────
+    // UserBackup + S3 apexSpaceBackups Metadata Helper
+    // ─────────────────────────────────────────────
+    async saveBackupMetadata(backupObj) {
+      const user = this.getCurrentUser();
+      const entityId = user?.uid || 'guest';
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const backupKey = `backups/${entityId}/apex_backup_${timestamp}.json`;
+
+      const record = {
+        id: `bkp_${Date.now()}`,
+        owner: entityId,
+        backupKey,
+        updatedAt: new Date().toISOString(),
+        sizeBytes: JSON.stringify(backupObj || {}).length
+      };
+
+      if (this.isConfigured && user?.idToken) {
+        try {
+          await this.graphql(
+            `mutation CreateUserBackup($input: CreateUserBackupInput!) {
+              createUserBackup(input: $input) { id owner backupKey updatedAt }
+            }`,
+            {
+              input: {
+                id: record.id,
+                owner: record.owner,
+                backupKey: record.backupKey,
+                updatedAt: record.updatedAt
+              }
+            },
+            'userPool'
+          );
+        } catch (err) {
+          console.warn('Amplify UserBackup metadata saved locally:', err.message);
+        }
+      }
+
+      const list = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.backups), []);
+      list.unshift(record);
+      safeJsonSave(DEMO_STORAGE_KEYS.backups, list.slice(0, 20));
+      return record;
+    }
+
+    listBackups() {
+      return safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.backups), []);
+    }
+  }
+
+  window.apexAmplify = new ApexAmplifyClient();
+})();

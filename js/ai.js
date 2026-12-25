@@ -1,30 +1,29 @@
 /**
- * Apex Personal Dashboard - Apex AI Digital Twin Assistant Module
- * Powered by Local Qwen3:14b + ChromaDB Archive via Cloudflare Tunnel
- * Primary Endpoint: https://travis-microwave-importance-adapters.trycloudflare.com/v1/chat/completions
- * Fallback Endpoint: https://travis-microwave-importance-adapters.trycloudflare.com/api/v1/chat
- * Header: Authorization: Bearer apex-ayush-secret-99
+ * Apex Personal Dashboard - AI Companion Module
+ *
+ * Default Mode: Local Smart Mode (Zero-Key)
+ *   Reads your local IndexedDB study streaks, goals, work logs, diary entries,
+ *   and notes to generate theme-matched guidance for Obsidian (Batman),
+ *   Gold Horizon (Pikachu), and Velvet Pink (Pink Ranger).
+ *
+ * Optional Mode: BYOK (Bring Your Own Key)
+ *   Stored ONLY in browser localStorage (`apex_byok_api_key`).
+ *   Zero hardcoded API keys, endpoints, or secrets anywhere in source code.
  */
 
-const API_URL = "https://travis-microwave-importance-adapters.trycloudflare.com/v1/chat/completions";
-const API_FALLBACK_URL = "https://travis-microwave-importance-adapters.trycloudflare.com/api/v1/chat";
-const API_SECRET = "apex-ayush-secret-99";
+const BYOK_STORAGE_KEY = 'apex_byok_api_key';
 
 class ApexAIModule {
   sanitizePII(text) {
     if (!text || typeof text !== 'string') return text;
-    let sanitized = text;
-    // 1. Redact Email addresses
-    sanitized = sanitized.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[REDACTED_EMAIL]');
-    // 2. Redact 10+ digit phone numbers
-    sanitized = sanitized.replace(/\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g, '[REDACTED_PHONE]');
-    // 3. Redact Credit Card / 16-digit sequences
-    sanitized = sanitized.replace(/\b\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}\b/g, '[REDACTED_CARD]');
-    return sanitized;
+    return text
+      .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[REDACTED_EMAIL]')
+      .replace(/\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g, '[REDACTED_PHONE]')
+      .replace(/\b\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}\b/g, '[REDACTED_CARD]');
   }
 
   constructor() {
-    this.apiKey = localStorage.getItem('apex_gemini_api_key') || "";
+    this.apiKey = localStorage.getItem(BYOK_STORAGE_KEY) || '';
     this.isOpen = false;
     this.messages = [];
     this.isGenerating = false;
@@ -36,11 +35,10 @@ class ApexAIModule {
         name: 'Batman AI Companion',
         subtitle: "Gotham's Guardian for Productivity",
         avatar: 'assets/companion-batman.png',
-        greeting: '🦇 **Hii! Batman is here to help you!** What mission, study goal, or diary reflection requires Gotham\'s detective focus today?',
+        greeting: '🦇 **Batman is online in Local Smart Mode.** Zero API key needed — ask about your study streak, active goals, tasks, or diary reflections, detective.',
         systemPrompt: `You are Batman, the dark knight guardian of productivity inside Apex Space.
-Speak in a focused, vigilant, heroic Batman persona. Address the user as "detective" or "partner" when appropriate.
-Help them conquer study sessions, diary reflection, goal planning, and daily tasks with stealthy efficiency and unbreakable discipline.
-Keep answers structured, elegant, concise, and formatted in clear markdown with bullet points where helpful.`,
+Speak in a focused, vigilant, heroic Batman persona. Address the user as "detective" or "partner".
+Keep answers structured, concise, and formatted in clear markdown.`,
         fabTooltip: 'Chat with Batman AI Companion',
         quickChips: [
           { id: 'diary', label: '🦇 Gotham Reflections' },
@@ -54,11 +52,10 @@ Keep answers structured, elegant, concise, and formatted in clear markdown with 
         name: 'Pikachu AI Companion',
         subtitle: 'High-Voltage Electric Companion',
         avatar: 'assets/companion-pikachu.png',
-        greeting: '⚡ **Hii! Pika Pi! Pikachu here to help you!** Pika-pika! What high-voltage study goals or fun ideas shall we tackle today?',
+        greeting: '⚡ **Pika Pi! Pikachu is charged up in Local Smart Mode!** No key needed! Ask me about your streak, tasks, goals, or study schedule! Pika-pika!',
         systemPrompt: `You are Pikachu, the adorable, high-energy electric companion inside Apex Space.
-Speak with enthusiasm, warmth, and cheerful energy! Sprinkle cute phrases like "Pika-Pika!", "Pika Pi!", and "Thunderbolt focus!" in your helpful advice.
-Help the user stay super motivated, energized, and positive while studying, planning goals, reflecting on diaries, and organizing their timetable.
-Keep answers structured, bright, concise, and formatted in clear markdown with bullet points where helpful.`,
+Speak with enthusiasm, warmth, and cheerful energy! Use phrases like "Pika-Pika!" and "Thunderbolt focus!".
+Keep answers structured, bright, concise, and formatted in clear markdown.`,
         fabTooltip: 'Chat with Pikachu AI Companion',
         quickChips: [
           { id: 'diary', label: '⚡ Pika Reflections' },
@@ -72,11 +69,10 @@ Keep answers structured, bright, concise, and formatted in clear markdown with b
         name: 'Pink Ranger AI Companion',
         subtitle: 'Mighty Morphin Power Partner',
         avatar: 'assets/companion-pink-ranger.png',
-        greeting: '🌸 **Hii! Pink Ranger here to help with your problem!** It\'s Morphin Time! You\'ve got the power to crush any exam, project, or task today!',
+        greeting: '🌸 **Pink Ranger is ready in Local Smart Mode!** It\'s Morphin Time — zero API key required! Ask about your streak, goals, tasks, or notes anytime!',
         systemPrompt: `You are the Pink Ranger, an empowering, heroic AI companion inside Apex Space.
-Speak with heroic confidence, motivation, and positive power-ranger energy! Use phrases like "It's Morphin Time!" and "You've got the power!" to inspire the user.
-Help the user battle deadlines, defeat study obstacles, reflect thoughtfully on their diary, and achieve their highest goals.
-Keep answers structured, empowering, concise, and formatted in clear markdown with bullet points where helpful.`,
+Speak with heroic confidence and positive energy! Use phrases like "It's Morphin Time!" and "You've got the power!".
+Keep answers structured, empowering, concise, and formatted in clear markdown.`,
         fabTooltip: 'Chat with Pink Ranger AI Companion',
         quickChips: [
           { id: 'diary', label: '🌸 Ranger Reflection' },
@@ -96,43 +92,38 @@ Keep answers structured, empowering, concise, and formatted in clear markdown wi
     this.closeBtn = document.getElementById('ai-close-btn');
     this.clearBtn = document.getElementById('ai-clear-btn');
     this.keyBtn = document.getElementById('ai-key-btn');
+    this.modeBadge = document.getElementById('ai-mode-badge');
+    this.byokPanel = document.getElementById('ai-byok-panel');
+    this.byokInput = document.getElementById('ai-byok-input');
+    this.byokSaveBtn = document.getElementById('ai-byok-save-btn');
+    this.byokClearBtn = document.getElementById('ai-byok-clear-btn');
 
     this.init();
   }
 
+  getActiveTheme() {
+    const t = document.documentElement.getAttribute('data-theme') || 'obsidian';
+    return this.personas[t] ? t : 'obsidian';
+  }
+
   getPersona() {
-    const currentTheme = document.documentElement.getAttribute('data-theme') || 'obsidian';
-    return this.personas[currentTheme] || this.personas.obsidian;
+    return this.personas[this.getActiveTheme()] || this.personas.obsidian;
   }
 
   init() {
-    // 1. Initialize Persona for active theme
-    const activeTheme = document.documentElement.getAttribute('data-theme') || 'obsidian';
-
-    // 2. Load saved chat history
+    const activeTheme = this.getActiveTheme();
     this.loadHistory();
-
-    // 3. Sync UI with active persona
     this.updateThemePersona(activeTheme);
+    this.updateModeBadge();
 
-    // 4. Toggle Chat Window
-    if (this.toggleBtn) {
-      this.toggleBtn.addEventListener('click', () => this.toggleChat());
-    }
+    this.toggleBtn?.addEventListener('click', () => this.toggleChat());
+    this.closeBtn?.addEventListener('click', () => this.toggleChat(false));
+    this.clearBtn?.addEventListener('click', () => this.clearHistory());
+    this.keyBtn?.addEventListener('click', () => this.toggleByokPanel());
 
-    if (this.closeBtn) {
-      this.closeBtn.addEventListener('click', () => this.toggleChat(false));
-    }
+    this.byokSaveBtn?.addEventListener('click', () => this.saveByokKey());
+    this.byokClearBtn?.addEventListener('click', () => this.clearByokKey());
 
-    if (this.clearBtn) {
-      this.clearBtn.addEventListener('click', () => this.clearHistory());
-    }
-
-    if (this.keyBtn) {
-      this.keyBtn.addEventListener('click', () => this.promptApiKey());
-    }
-
-    // 5. Form Submit
     if (this.chatForm) {
       this.chatForm.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -140,7 +131,6 @@ Keep answers structured, empowering, concise, and formatted in clear markdown wi
       });
     }
 
-    // 6. Keyboard Send on Enter (Shift+Enter for newline)
     if (this.chatInput) {
       this.chatInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -151,18 +141,83 @@ Keep answers structured, empowering, concise, and formatted in clear markdown wi
     }
   }
 
+  toggleByokPanel() {
+    if (!this.byokPanel) {
+      this.promptApiKeyFallback();
+      return;
+    }
+    const isVisible = this.byokPanel.style.display === 'block';
+    this.byokPanel.style.display = isVisible ? 'none' : 'block';
+    if (!isVisible && this.byokInput) {
+      this.byokInput.value = this.apiKey || '';
+      this.byokInput.focus();
+    }
+  }
+
+  saveByokKey() {
+    const val = this.byokInput ? this.byokInput.value.trim() : '';
+    if (!val) {
+      this.clearByokKey();
+      return;
+    }
+    this.apiKey = val;
+    localStorage.setItem(BYOK_STORAGE_KEY, val);
+    this.updateModeBadge();
+    if (this.byokPanel) this.byokPanel.style.display = 'none';
+    this.pushModelNotice(`**BYOK Active:** Your key is stored only in this browser's \`localStorage\`. Click **🔑 Key → Clear Key** anytime to return to zero-key Local Smart Mode.`);
+  }
+
+  clearByokKey() {
+    this.apiKey = '';
+    localStorage.removeItem(BYOK_STORAGE_KEY);
+    if (this.byokInput) this.byokInput.value = '';
+    this.updateModeBadge();
+    this.pushModelNotice(`**Key Cleared:** Switched back to zero-key **Local Smart Mode** reading directly from your IndexedDB workspace.`);
+  }
+
+  promptApiKeyFallback() {
+    const entered = prompt(
+      'Optional BYOK API key (stored ONLY in localStorage). Leave blank to clear and use Local Smart Mode:',
+      this.apiKey || ''
+    );
+    if (entered === null) return;
+    if (entered.trim()) {
+      this.apiKey = entered.trim();
+      localStorage.setItem(BYOK_STORAGE_KEY, this.apiKey);
+    } else {
+      this.apiKey = '';
+      localStorage.removeItem(BYOK_STORAGE_KEY);
+    }
+    this.updateModeBadge();
+  }
+
+  updateModeBadge() {
+    if (!this.modeBadge) return;
+    if (this.apiKey) {
+      this.modeBadge.style.color = '#fbbf24';
+      this.modeBadge.innerHTML = '<span>BYOK Mode Active • Key in localStorage</span>';
+    } else {
+      this.modeBadge.style.color = '#00e676';
+      this.modeBadge.innerHTML = '<span>Local Smart Mode • Zero-Key • PII Sanitized</span>';
+    }
+  }
+
+  pushModelNotice(text) {
+    this.messages.push({ role: 'model', text });
+    this.saveHistory();
+    this.renderMessages();
+  }
+
   updateThemePersona(themeId) {
-    const activeTheme = themeId || document.documentElement.getAttribute('data-theme') || 'obsidian';
+    const activeTheme = themeId && this.personas[themeId] ? themeId : this.getActiveTheme();
     const persona = this.personas[activeTheme] || this.personas.obsidian;
 
-    // 1. Update FAB Button Image & Tooltip
     if (this.toggleBtn) {
       this.toggleBtn.title = persona.fabTooltip;
       const fabImg = document.getElementById('ai-fab-img') || this.toggleBtn.querySelector('img');
       if (fabImg) fabImg.src = persona.avatar;
     }
 
-    // 2. Update Header elements
     const headerImg = document.getElementById('ai-header-img');
     if (headerImg) headerImg.src = persona.avatar;
 
@@ -172,56 +227,36 @@ Keep answers structured, empowering, concise, and formatted in clear markdown wi
     const subEl = document.getElementById('ai-persona-subtitle');
     if (subEl) subEl.innerText = persona.subtitle;
 
-    // 3. Update Quick Chips
     const chipsContainer = document.querySelector('.ai-quick-chips');
     if (chipsContainer && persona.quickChips) {
-      chipsContainer.innerHTML = persona.quickChips.map(c => 
+      chipsContainer.innerHTML = persona.quickChips.map(c =>
         `<button class="ai-chip" data-prompt="${c.id}">${c.label}</button>`
       ).join('');
 
       chipsContainer.querySelectorAll('.ai-chip').forEach((chip) => {
-        chip.addEventListener('click', () => {
-          const promptType = chip.getAttribute('data-prompt');
-          this.handleQuickPrompt(promptType);
-        });
+        chip.addEventListener('click', () => this.handleQuickPrompt(chip.getAttribute('data-prompt')));
       });
     }
 
-    // 4. Update initial welcome greeting if history hasn't started user conversation yet
     if (this.messages.length === 1 && this.messages[0].role === 'model') {
       this.messages[0].text = persona.greeting;
       this.saveHistory();
     }
 
-    // 5. Re-render chat messages with updated avatar
     this.renderMessages();
-  }
-
-  promptApiKey() {
-    const entered = prompt(
-      "Enter your Google Gemini API key (Optional Fallback):\n(Stored locally in your browser's localStorage)",
-      this.apiKey || ""
-    );
-    if (entered !== null) {
-      this.apiKey = entered.trim();
-      localStorage.setItem('apex_gemini_api_key', this.apiKey);
-      alert(this.apiKey ? "✅ Fallback API key saved locally in your browser!" : "API key cleared.");
-    }
   }
 
   toggleChat(forceState) {
     this.isOpen = typeof forceState === 'boolean' ? forceState : !this.isOpen;
-
-    if (this.chatWidget) {
-      if (this.isOpen) {
-        this.chatWidget.classList.add('active');
-        if (this.toggleBtn) this.toggleBtn.classList.add('hidden');
-        if (this.chatInput) setTimeout(() => this.chatInput.focus(), 200);
-        this.scrollToBottom();
-      } else {
-        this.chatWidget.classList.remove('active');
-        if (this.toggleBtn) this.toggleBtn.classList.remove('hidden');
-      }
+    if (!this.chatWidget) return;
+    if (this.isOpen) {
+      this.chatWidget.classList.add('active');
+      this.toggleBtn?.classList.add('hidden');
+      if (this.chatInput) setTimeout(() => this.chatInput.focus(), 200);
+      this.scrollToBottom();
+    } else {
+      this.chatWidget.classList.remove('active');
+      this.toggleBtn?.classList.remove('hidden');
     }
   }
 
@@ -229,23 +264,12 @@ Keep answers structured, empowering, concise, and formatted in clear markdown wi
     const persona = this.getPersona();
     try {
       const saved = localStorage.getItem('apex_ai_chat_history');
-      if (saved) {
-        this.messages = JSON.parse(saved);
-      } else {
-        this.messages = [
-          {
-            role: 'model',
-            text: persona.greeting
-          }
-        ];
+      this.messages = saved ? JSON.parse(saved) : [{ role: 'model', text: persona.greeting }];
+      if (!Array.isArray(this.messages) || this.messages.length === 0) {
+        this.messages = [{ role: 'model', text: persona.greeting }];
       }
-    } catch (e) {
-      this.messages = [
-        {
-          role: 'model',
-          text: persona.greeting
-        }
-      ];
+    } catch (_) {
+      this.messages = [{ role: 'model', text: persona.greeting }];
     }
     this.renderMessages();
   }
@@ -253,32 +277,15 @@ Keep answers structured, empowering, concise, and formatted in clear markdown wi
   saveHistory() {
     try {
       localStorage.setItem('apex_ai_chat_history', JSON.stringify(this.messages.slice(-30)));
-    } catch (e) {}
+    } catch (_) {}
   }
 
   clearHistory() {
     const persona = this.getPersona();
     if (!confirm(`Clear ${persona.name} conversation history?`)) return;
-    this.messages = [
-      {
-        role: 'model',
-        text: persona.greeting
-      }
-    ];
+    this.messages = [{ role: 'model', text: persona.greeting }];
     this.saveHistory();
     this.renderMessages();
-  }
-
-  createModelMessageElement(persona) {
-    const msgDiv = document.createElement('div');
-    msgDiv.className = 'ai-message model';
-    msgDiv.innerHTML = `
-      <div class="ai-avatar-mini">
-        <img src="${persona.avatar}" alt="${persona.name}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
-      </div>
-      <div class="ai-bubble markdown-body"></div>
-    `;
-    return msgDiv;
   }
 
   renderMessages() {
@@ -293,14 +300,12 @@ Keep answers structured, empowering, concise, and formatted in clear markdown wi
       if (msg.role === 'model') {
         msgDiv.innerHTML = `
           <div class="ai-avatar-mini">
-            <img src="${persona.avatar}" alt="${persona.name}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+            <img src="${persona.avatar}" alt="${persona.name}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">
           </div>
           <div class="ai-bubble markdown-body">${this.parseMarkdown(msg.text)}</div>
         `;
       } else {
-        msgDiv.innerHTML = `
-          <div class="ai-bubble user-bubble">${this.escapeHtml(msg.text)}</div>
-        `;
+        msgDiv.innerHTML = `<div class="ai-bubble user-bubble">${this.escapeHtml(msg.text)}</div>`;
       }
 
       this.chatMessagesContainer.appendChild(msgDiv);
@@ -310,261 +315,187 @@ Keep answers structured, empowering, concise, and formatted in clear markdown wi
   }
 
   async handleQuickPrompt(type) {
-    const persona = this.getPersona();
-    let promptText = '';
-
-    if (type === 'diary') {
-      const currentDiary = document.getElementById('diary-content-input');
-      const text = currentDiary ? currentDiary.value.trim() : '';
-      if (!text) {
-        promptText = `Give me 3 inspiring journal prompts to reflect on my day (${persona.name} style).`;
-      } else {
-        const sanitizedText = this.sanitizePII(text);
-        promptText = `Here is my journal entry for today (Privacy Sanitized):\n"${sanitizedText}"\n\nPlease give me thoughtful reflection insights, key takeaways, and motivating advice.`;
-      }
-    } else if (type === 'notes') {
-      const activeNoteMeta = document.getElementById('note-reader-title');
-      const noteTitle = activeNoteMeta ? activeNoteMeta.innerText : 'College Notes';
-      promptText = `I am studying for college. Can you give me top effective revision techniques and summarize key learning concepts for ${noteTitle}?`;
-    } else if (type === 'goals') {
-      promptText = "Help me break down a major goal into 4 actionable weekly milestones with measurable deadlines.";
-    } else if (type === 'timetable') {
-      promptText = "Create a balanced daily schedule blueprint with deep work study blocks and rest intervals.";
-    }
-
-    if (promptText) {
-      if (this.chatInput) this.chatInput.value = promptText;
+    const promptMap = {
+      diary: 'Reflect on my diary progress and give me 3 journal prompts.',
+      notes: 'Summarize my notes and best study revision techniques.',
+      goals: 'Check my active goals, tasks, and current streak.',
+      timetable: 'Build a balanced daily study schedule based on my tasks.'
+    };
+    const promptText = promptMap[type];
+    if (promptText && this.chatInput) {
+      this.chatInput.value = promptText;
       this.sendMessage();
     }
   }
 
   async sendMessage() {
     if (this.isGenerating) return;
-    const text = this.chatInput.value.trim();
+    const text = this.chatInput ? this.chatInput.value.trim() : '';
     if (!text) return;
 
     this.chatInput.value = '';
-
-    // Add user message
     this.messages.push({ role: 'user', text });
     this.renderMessages();
-
-    // Show Typing Indicator
     this.showTypingIndicator();
     this.isGenerating = true;
 
     try {
-      await this.streamAIResponse(text);
-    } catch (err) {
-      console.error('Apex AI error:', err);
+      let reply = '';
+      if (this.apiKey) {
+        try {
+          reply = await this.callBYOKProvider(text);
+        } catch (apiErr) {
+          console.warn('BYOK request failed, falling back to Local Smart Mode:', apiErr.message);
+          const localReply = await this.generateLocalSmartReply(text);
+          reply = `${localReply}\n\n*(BYOK fallback: ${apiErr.message})*`;
+        }
+      } else {
+        reply = await this.generateLocalSmartReply(text);
+      }
+
       this.removeTypingIndicator();
-      const persona = this.getPersona();
-      this.messages.push({
-        role: 'model',
-        text: `⚠️ **${persona.name} Notice**: ${err.message || 'Please check your connection and local server.'}`
-      });
+      this.messages.push({ role: 'model', text: reply });
+      this.saveHistory();
       this.renderMessages();
     } finally {
       this.isGenerating = false;
     }
   }
 
-  async streamAIResponse(userQuery) {
-    const persona = this.getPersona();
-    const currentTheme = document.documentElement.getAttribute('data-theme') || 'obsidian';
-    const moodMap = { obsidian: 'Casual', gold: 'Hyped', lavender: 'Casual' };
-    const mood = moodMap[currentTheme] || 'Casual';
-
-    const recentHistory = this.messages.slice(-6).map(m => ({
-      role: m.role === 'model' ? 'assistant' : 'user',
-      content: this.sanitizePII(m.text)
-    }));
-
-    const systemPrompt = `${persona.systemPrompt}
-Always keep answers structured, elegant, concise, and formatted in clean markdown with bullet points where helpful.`;
-
-    const payload = {
-      model: 'qwen3:14b',
-      message: userQuery,
-      mood: mood,
-      context: persona.name,
-      history: recentHistory,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        ...recentHistory,
-        { role: 'user', content: userQuery }
-      ],
-      stream: true
+  // ─────────────────────────────────────────────
+  // IndexedDB Snapshot Reader (for Local Smart Mode)
+  // ─────────────────────────────────────────────
+  async readLocalContext() {
+    const safeGetAll = async (store) => {
+      try {
+        return window.db ? await window.db.getAll(store) : [];
+      } catch (_) {
+        return [];
+      }
     };
 
-    let response;
-    try {
-      response = await fetch(API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${API_SECRET}`
-        },
-        body: JSON.stringify(payload)
-      });
+    const [streaks, goals, worklogs, diary, notes, timetable] = await Promise.all([
+      safeGetAll('streak'),
+      safeGetAll('goals'),
+      safeGetAll('worklog'),
+      safeGetAll('diary'),
+      safeGetAll('notes'),
+      safeGetAll('timetable')
+    ]);
 
-      // If 404 on /v1/chat/completions (e.g. before server restart), transparently fallback to /api/v1/chat
-      if (response.status === 404) {
-        response = await fetch(API_FALLBACK_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${API_SECRET}`
-          },
-          body: JSON.stringify(payload)
-        });
-      }
-    } catch (fetchErr) {
-      // If local tunnel/server is unreachable and user has Gemini key, fall back gracefully
-      if (this.apiKey) {
-        console.warn('Local Apex twin server unreachable, falling back to Gemini API:', fetchErr);
-        const reply = await this.callGeminiAPI(userQuery);
-        this.removeTypingIndicator();
-        this.messages.push({ role: 'model', text: reply });
-        this.saveHistory();
-        this.renderMessages();
-        return;
-      }
-      throw new Error(`Could not connect to local Apex AI Server. Ensure 'python apex_server.py' and 'cloudflared tunnel' are active on your PC. (${fetchErr.message})`);
+    const streakMap = {};
+    streaks.forEach((r) => {
+      streakMap[r.date] = Array.isArray(r.activities) ? r.activities.length : 1;
+    });
+
+    let currentStreak = 0;
+    const checkDate = new Date();
+    while (streakMap[checkDate.toISOString().split('T')[0]] > 0) {
+      currentStreak++;
+      checkDate.setDate(checkDate.getDate() - 1);
     }
 
-    if (!response.ok) {
-      const errData = await response.json().catch(() => ({}));
-      const errMsg = errData.detail || errData.message || `HTTP ${response.status}`;
-      if (this.apiKey) {
-        console.warn('Local Apex twin returned error, falling back to Gemini:', errMsg);
-        const reply = await this.callGeminiAPI(userQuery);
-        this.removeTypingIndicator();
-        this.messages.push({ role: 'model', text: reply });
-        this.saveHistory();
-        this.renderMessages();
-        return;
-      }
-      throw new Error(`Apex AI Server: ${errMsg}`);
-    }
+    const totalActiveDays = Object.keys(streakMap).length;
+    const topGoals = goals.slice(0, 3);
+    const recentWork = [...worklogs].sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 3);
 
-    // Process stream chunks from local Qwen 3 (14B)
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let buffer = '';
-    let streamBubble = null;
-    let modelMsgObj = null;
-    let fullText = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed || !trimmed.startsWith('data:')) continue;
-        const rawData = trimmed.replace(/^data:\s*/, '');
-        if (rawData === '[DONE]') continue;
-
-        try {
-          const parsed = JSON.parse(rawData);
-          let chunk = '';
-          if (parsed.chunk) {
-            chunk = parsed.chunk;
-          } else if (parsed.choices && parsed.choices[0] && parsed.choices[0].delta && parsed.choices[0].delta.content) {
-            chunk = parsed.choices[0].delta.content;
-          } else if (parsed.error) {
-            throw new Error(parsed.error);
-          }
-
-          if (chunk) {
-            this.removeTypingIndicator();
-            if (!modelMsgObj) {
-              modelMsgObj = { role: 'model', text: '' };
-              this.messages.push(modelMsgObj);
-              streamBubble = this.createModelMessageElement(persona);
-              this.chatMessagesContainer.appendChild(streamBubble);
-            }
-            fullText += chunk;
-            modelMsgObj.text = fullText;
-            const bubbleEl = streamBubble.querySelector('.ai-bubble');
-            if (bubbleEl) {
-              bubbleEl.innerHTML = this.parseMarkdown(fullText);
-            }
-            this.scrollToBottom();
-          }
-        } catch (e) {
-          if (e.message && e.message.includes('Error')) {
-            throw e;
-          }
-        }
-      }
-    }
-
-    this.removeTypingIndicator();
-
-    if (!fullText) {
-      if (buffer.trim()) {
-        try {
-          const parsed = JSON.parse(buffer.trim().replace(/^data:\s*/, ''));
-          fullText = parsed.chunk || (parsed.choices && parsed.choices[0]?.delta?.content) || '';
-        } catch (_) {}
-      }
-      if (fullText) {
-        this.messages.push({ role: 'model', text: fullText });
-        this.renderMessages();
-      } else {
-        throw new Error('No response received from Apex AI Server.');
-      }
-    }
-
-    this.saveHistory();
+    return {
+      currentStreak,
+      totalActiveDays,
+      goals,
+      topGoals,
+      worklogs,
+      recentWork,
+      diaryCount: diary.length,
+      notesCount: notes.length,
+      timetableCount: timetable.length
+    };
   }
 
-  async callGeminiAPI(userQuery) {
+  // ─────────────────────────────────────────────
+  // Local Smart Mode (Zero-Key, Theme-Matched)
+  // ─────────────────────────────────────────────
+  async generateLocalSmartReply(query) {
+    const theme = this.getActiveTheme();
+    const ctx = await this.readLocalContext();
+    const q = query.toLowerCase();
+
+    const voice = {
+      obsidian: {
+        opener: '🦇 **Bat-Computer Brief:**',
+        addr: 'detective',
+        closer: 'Stay disciplined. Shadows reward consistency.'
+      },
+      gold: {
+        opener: '⚡ **Pika-Powered Insight!**',
+        addr: 'trainer',
+        closer: 'Pika-Pika! Keep that Thunderbolt momentum going!'
+      },
+      lavender: {
+        opener: '🌸 **Pink Ranger Command Update!**',
+        addr: 'ranger',
+        closer: "It's Morphin Time — you've got the power!"
+      }
+    }[theme];
+
+    const goalsSummary = ctx.topGoals.length > 0
+      ? ctx.topGoals.map((g) => `- **${g.title}** (${g.progress || 0}% complete)`).join('\n')
+      : '- No goals logged yet — open **Goals** to set your next target.';
+
+    const workSummary = ctx.recentWork.length > 0
+      ? ctx.recentWork.map((w) => `- **${w.title}** [${w.tag || 'task'}] (${w.date || 'today'})`).join('\n')
+      : '- No work logs yet — add a task in **Work Log**.';
+
+    if (q.includes('diary') || q.includes('reflect') || q.includes('journal')) {
+      return `${voice.opener} Ready for reflection, ${voice.addr}?\n- Saved diary entries: **${ctx.diaryCount}**\n- Current streak: **${ctx.currentStreak} days** (${ctx.totalActiveDays} total active days)\n- Prompt 1: What single win moved you forward today?\n- Prompt 2: Which distraction stole your focus — and how will you block it tomorrow?\n- Prompt 3: What is the #1 mission for your next deep-work block?\n\n${voice.closer}`;
+    }
+
+    if (q.includes('note') || q.includes('study') || q.includes('revise')) {
+      return `${voice.opener} Study Intel for you, ${voice.addr}:\n- Local college notes stored: **${ctx.notesCount}**\n- Active study streak: **${ctx.currentStreak} days**\n- Top tactic: Try **Active Recall** (close the note, write 3 key concepts from memory, then verify).\n- Follow up with a 25-minute Pomodoro + 5-minute break.\n\n${voice.closer}`;
+    }
+
+    if (q.includes('schedule') || q.includes('timetable') || q.includes('plan') || q.includes('day')) {
+      return `${voice.opener} Daily Blueprint (${ctx.timetableCount} timetable slots saved):\n- **09:00–11:00**: Deep Work on your top goal\n- **11:15–12:30**: Problem Solving / Coding practice\n- **14:00–16:00**: College Notes & active recall\n- **17:00–17:30**: Log diary entry & check off your **${ctx.currentStreak}-day streak**\n\nYour current focus:\n${goalsSummary}\n\n${voice.closer}`;
+    }
+
+    // Default status briefing covering IndexedDB streak + goals + tasks
+    return `${voice.opener} Local Smart Briefing for you, ${voice.addr}:\n- 🔥 **Study Streak:** **${ctx.currentStreak} consecutive days** (${ctx.totalActiveDays} total active days)\n- 🎯 **Active Goals (${ctx.goals.length}):**\n${goalsSummary}\n- 🧾 **Recent Work Log (${ctx.worklogs.length}):**\n${workSummary}\n\n${voice.closer}`;
+  }
+
+  // ─────────────────────────────────────────────
+  // Optional BYOK Provider Call (only when user supplies own key)
+  // ─────────────────────────────────────────────
+  async callBYOKProvider(userQuery) {
     const persona = this.getPersona();
-    const systemPrompt = `${persona.systemPrompt}
-Always keep answers structured, elegant, concise, and formatted in clean markdown with bullet points where helpful.`;
-
+    const ctx = await this.readLocalContext();
     const sanitizedQuery = this.sanitizePII(userQuery);
-    const contents = [];
-    const recentMessages = this.messages.slice(-6);
-    recentMessages.forEach((m) => {
-      contents.push({
-        role: m.role === 'user' ? 'user' : 'model',
-        parts: [{ text: this.sanitizePII(m.text) }]
-      });
-    });
+    const contextNote = `User context from local IndexedDB: streak=${ctx.currentStreak}d, goals=${ctx.goals.length}, worklogs=${ctx.worklogs.length}.`;
 
-    contents.push({
-      role: 'user',
-      parts: [{ text: `${systemPrompt}\n\nUser request (Privacy Filtered): ${sanitizedQuery}` }]
-    });
-
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${this.apiKey}`;
-
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(this.apiKey)}`;
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents })
+      body: JSON.stringify({
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: `${persona.systemPrompt}\n${contextNote}\n\nUser request: ${sanitizedQuery}` }]
+          }
+        ]
+      })
     });
 
     if (!response.ok) {
       const errData = await response.json().catch(() => ({}));
-      const errMsg = errData.error && errData.error.message ? errData.error.message : `HTTP ${response.status}`;
-      throw new Error(errMsg);
+      throw new Error(errData?.error?.message || `HTTP ${response.status}`);
     }
 
     const data = await response.json();
-    if (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) {
-      return data.candidates[0].content.parts.map(p => p.text).join('\n');
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    if (parts.length > 0) {
+      return parts.map((p) => p.text).join('\n');
     }
-
-    return `No response received from ${persona.name}.`;
+    return this.generateLocalSmartReply(userQuery);
   }
 
   showTypingIndicator() {
@@ -575,9 +506,9 @@ Always keep answers structured, elegant, concise, and formatted in clean markdow
     typingDiv.className = 'ai-message model';
     typingDiv.innerHTML = `
       <div class="ai-avatar-mini">
-        <img src="${persona.avatar}" alt="${persona.name}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+        <img src="${persona.avatar}" alt="${persona.name}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">
       </div>
-      <div class="ai-bubble" style="display: flex; gap: 4px; align-items: center; padding: 12px 16px;">
+      <div class="ai-bubble" style="display:flex;gap:4px;align-items:center;padding:12px 16px;">
         <span class="typing-dot"></span>
         <span class="typing-dot"></span>
         <span class="typing-dot"></span>
@@ -588,8 +519,7 @@ Always keep answers structured, elegant, concise, and formatted in clean markdow
   }
 
   removeTypingIndicator() {
-    const indicator = document.getElementById('ai-typing-indicator');
-    if (indicator) indicator.remove();
+    document.getElementById('ai-typing-indicator')?.remove();
   }
 
   scrollToBottom() {
@@ -601,30 +531,21 @@ Always keep answers structured, elegant, concise, and formatted in clean markdow
   parseMarkdown(text) {
     if (!text) return '';
     let html = this.escapeHtml(text);
-
-    // Code blocks ```code```
     html = html.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
-    // Inline code `code`
     html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
-    // Bold **bold**
     html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    // Italic *italic*
     html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    // Headers #, ##, ###
-    html = html.replace(/^### (.*$)/gim, '<h4 style="margin: 8px 0 4px 0; color: #fff;">$1</h4>');
-    html = html.replace(/^## (.*$)/gim, '<h3 style="margin: 10px 0 4px 0; color: #fff;">$1</h3>');
-    html = html.replace(/^# (.*$)/gim, '<h2 style="margin: 12px 0 6px 0; color: #fff;">$1</h2>');
-    // Bullet points -
+    html = html.replace(/^### (.*$)/gim, '<h4 style="margin:8px 0 4px 0;color:#fff;">$1</h4>');
+    html = html.replace(/^## (.*$)/gim, '<h3 style="margin:10px 0 4px 0;color:#fff;">$1</h3>');
+    html = html.replace(/^# (.*$)/gim, '<h2 style="margin:12px 0 6px 0;color:#fff;">$1</h2>');
     html = html.replace(/^\s*-\s+(.*$)/gim, '<li>$1</li>');
-    html = html.replace(/(<li>.*<\/li>)/gim, '<ul style="padding-left: 18px; margin: 6px 0;">$1</ul>');
-    // Newlines
+    html = html.replace(/(<li>.*<\/li>)/gim, '<ul style="padding-left:18px;margin:6px 0;">$1</ul>');
     html = html.replace(/\n/g, '<br>');
-
     return html;
   }
 
   escapeHtml(str) {
-    return (str || '')
+    return String(str || '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');

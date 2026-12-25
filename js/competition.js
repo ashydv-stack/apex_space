@@ -1,8 +1,8 @@
 /**
  * Apex Personal Dashboard - Competition Hub & Leaderboard Module
- * Allows students to link GitHub, LeetCode, and CodeChef profiles,
- * fetches public statistics, calculates Apex Score, and renders
- * Global vs College-Only Leaderboards strictly with REAL registered users.
+ * Uses AWS Amplify Gen 2 `LeaderboardEntry` model (id, username, githubScore,
+ * leetcodeScore, hackerrankScore, tryhackmeScore, apexScore, updatedAt) with
+ * frictionless Guest / Demo Mode pre-seeded entries.
  */
 
 class CompetitionModule {
@@ -136,7 +136,7 @@ class CompetitionModule {
   }
 
   getUserCollegeInfo() {
-    const currentUser = window.fbAuth ? window.fbAuth.currentUser : null;
+    const currentUser = window.apexAmplify ? window.apexAmplify.getCurrentUser() : null;
     const storedCollegeEmail = localStorage.getItem('apex_college_email');
     const storedCollegeDomain = localStorage.getItem('apex_college_domain');
     
@@ -272,33 +272,37 @@ class CompetitionModule {
 
     this.saveLocalProfile(profileData);
 
-    // Sync to Firestore leaderboards collection
-    const currentUser = window.fbAuth ? window.fbAuth.currentUser : null;
-    const userHandle = localStorage.getItem('apex_chat_handle') || (currentUser ? currentUser.displayName : 'Anonymous Student');
-    const { email: userEmail, domain: userDomain } = this.getUserCollegeInfo();
+    // Sync to AWS Amplify Gen 2 LeaderboardEntry model (or local demo store)
+    const currentUser = window.apexAmplify ? window.apexAmplify.getCurrentUser() : null;
+    const userHandle = localStorage.getItem('apex_chat_handle') || (currentUser ? currentUser.displayName : 'Guest Student');
+    const { domain: userDomain } = this.getUserCollegeInfo();
 
-    if (window.fbDb && currentUser) {
+    const githubScore = ghRepos * 15;
+    const leetcodeScore = lcSolved * 10;
+    const hackerrankScore = hrSolved * 10;
+    const tryhackmeScore = thmRooms * 15;
+
+    if (window.apexAmplify) {
       try {
-        await window.fbDb.collection('leaderboards').doc(currentUser.uid).set({
-          uid: currentUser.uid,
-          displayName: userHandle,
-          email: userEmail,
+        await window.apexAmplify.upsertLeaderboardEntry({
+          id: currentUser ? currentUser.uid : 'guest_me',
+          username: userHandle,
           collegeDomain: userDomain,
-          github: github,
-          leetcode: leetcode,
-          hackerrank: hackerrank,
-          tryhackme: tryhackme,
-          codechef: codechef,
-          solvedCount: lcSolved,
-          repos: ghRepos,
-          hrSolved: hrSolved,
-          thmRooms: thmRooms,
-          streakDays: streakDays,
-          score: totalScore,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        }, { merge: true });
+          github,
+          leetcode,
+          hackerrank,
+          tryhackme,
+          codechef,
+          githubScore,
+          leetcodeScore,
+          hackerrankScore,
+          tryhackmeScore,
+          streakDays,
+          apexScore: totalScore,
+          updatedAt: new Date().toISOString()
+        });
       } catch (e) {
-        console.warn('Firestore leaderboard update error:', e);
+        console.warn('Amplify leaderboard update note:', e);
       }
     }
 
@@ -315,25 +319,18 @@ class CompetitionModule {
   }
 
   async loadLeaderboard() {
-    if (window.fbDb) {
+    if (window.apexAmplify && typeof window.apexAmplify.listLeaderboardEntries === 'function') {
       try {
-        const snapshot = await window.fbDb.collection('leaderboards')
-          .orderBy('score', 'desc')
-          .limit(50)
-          .get();
-
-        const items = [];
-        snapshot.forEach(doc => items.push(doc.data()));
-        this.leaderboardData = items;
+        const items = await window.apexAmplify.listLeaderboardEntries();
+        this.leaderboardData = Array.isArray(items) ? items : [];
       } catch (err) {
-        console.warn('Firestore leaderboard query error:', err);
+        console.warn('Leaderboard load note:', err);
         this.leaderboardData = this.getRealLocalUserOnly();
       }
     } else {
       this.leaderboardData = this.getRealLocalUserOnly();
     }
 
-    // If Firestore is empty, include local user profile if linked
     if (this.leaderboardData.length === 0 && (this.userProfiles.github || this.userProfiles.leetcode || this.userProfiles.tryhackme || this.userProfiles.hackerrank)) {
       this.leaderboardData = this.getRealLocalUserOnly();
     }
@@ -345,22 +342,21 @@ class CompetitionModule {
     const myProfile = this.userProfiles;
     if (!myProfile.github && !myProfile.leetcode && !myProfile.tryhackme && !myProfile.hackerrank && !myProfile.score) return [];
 
-    const currentUser = window.fbAuth ? window.fbAuth.currentUser : null;
+    const currentUser = window.apexAmplify ? window.apexAmplify.getCurrentUser() : null;
     const userHandle = localStorage.getItem('apex_chat_handle') || (currentUser ? currentUser.displayName : 'You');
-    const { email: userEmail, domain: userDomain } = this.getUserCollegeInfo();
+    const { domain: userDomain } = this.getUserCollegeInfo();
 
     return [
       {
-        uid: currentUser ? currentUser.uid : 'user_me',
-        displayName: userHandle,
-        email: userEmail,
+        id: currentUser ? currentUser.uid : 'user_me',
+        username: userHandle,
         collegeDomain: userDomain,
-        solvedCount: myProfile.solvedCount || 0,
-        repos: myProfile.repos || 0,
-        hrSolved: myProfile.hrSolved || 0,
-        thmRooms: myProfile.thmRooms || 0,
+        githubScore: (myProfile.repos || 0) * 15,
+        leetcodeScore: (myProfile.solvedCount || 0) * 10,
+        hackerrankScore: (myProfile.hrSolved || 0) * 10,
+        tryhackmeScore: (myProfile.thmRooms || 0) * 15,
         streakDays: myProfile.streakDays || 0,
-        score: myProfile.score || 0,
+        apexScore: myProfile.score || 0,
         github: myProfile.github,
         leetcode: myProfile.leetcode,
         hackerrank: myProfile.hackerrank,
@@ -414,9 +410,15 @@ class CompetitionModule {
       if (rank === 2) badge = '🥈 2nd';
       if (rank === 3) badge = '🥉 3rd';
 
-      const initial = (item.displayName || 'U').charAt(0).toUpperCase();
+      const displayName = item.username || item.displayName || 'Apex Student';
+      const initial = displayName.charAt(0).toUpperCase();
       const domain = item.collegeDomain || '';
       const isEdu = domain.includes('.edu') || domain.includes('.ac.');
+      const apexScore = item.apexScore ?? item.score ?? 0;
+      const ghPts = item.githubScore ?? ((item.repos || 0) * 15);
+      const lcPts = item.leetcodeScore ?? ((item.solvedCount || 0) * 10);
+      const hrPts = item.hackerrankScore ?? ((item.hrSolved || 0) * 10);
+      const thmPts = item.tryhackmeScore ?? ((item.thmRooms || 0) * 15);
 
       return `
         <div class="glass-panel" style="display:flex; align-items:center; gap:14px; padding:14px 18px; margin-bottom:10px; border-radius:var(--radius-md);">
@@ -424,20 +426,20 @@ class CompetitionModule {
           <div style="width:38px; height:38px; border-radius:50%; background:rgba(255,255,255,0.12); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px; color:#fff; border:1px solid rgba(255,255,255,0.2);">${initial}</div>
           <div style="flex:1; min-width:0;">
             <div style="display:flex; align-items:center; gap:8px;">
-              <span style="font-size:14px; font-weight:700; color:#fff;">${this.escapeHtml(item.displayName)}</span>
+              <span style="font-size:14px; font-weight:700; color:#fff;">${this.escapeHtml(displayName)}</span>
               ${isEdu ? `<span style="font-size:10px; padding:2px 6px; border-radius:10px; background:rgba(52,211,153,0.15); color:#34d399; border:1px solid rgba(52,211,153,0.3);">Verified ${this.escapeHtml(domain)}</span>` : ''}
             </div>
             <div style="font-size:12px; color:var(--text-muted); margin-top:3px; display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
-              ${item.leetcode ? `<span title="LeetCode Solved">🧩 LeetCode: <strong>${item.solvedCount || 0}</strong></span>` : ''}
-              ${item.github ? `<span title="GitHub Public Repos">🐙 GitHub: <strong>${item.repos || 0}</strong></span>` : ''}
-              ${item.hackerrank ? `<span title="HackerRank Badges">🎯 HackerRank: <strong>${item.hrSolved || 5}</strong></span>` : ''}
-              ${item.tryhackme ? `<a href="https://tryhackme.com/p/${this.escapeHtml(item.tryhackme)}" target="_blank" rel="noopener noreferrer" style="color:var(--text-muted); text-decoration:none; display:inline-flex; align-items:center; gap:3px;" title="View TryHackMe Profile">🛡️ THM: <strong style="color:var(--text-main);">${item.thmRooms || 'Linked'}</strong></a>` : ''}
+              ${lcPts > 0 || item.leetcode ? `<span title="LeetCode Score">🧩 LeetCode: <strong>${lcPts}</strong></span>` : ''}
+              ${ghPts > 0 || item.github ? `<span title="GitHub Score">🐙 GitHub: <strong>${ghPts}</strong></span>` : ''}
+              ${hrPts > 0 || item.hackerrank ? `<span title="HackerRank Score">🎯 HackerRank: <strong>${hrPts}</strong></span>` : ''}
+              ${thmPts > 0 || item.tryhackme ? `<span title="TryHackMe Score">🛡️ THM: <strong>${thmPts}</strong></span>` : ''}
               ${item.codechef ? `<span title="CodeChef Linked">👨‍🍳 CodeChef</span>` : ''}
               <span>🔥 Streak: <strong>${item.streakDays || 0}d</strong></span>
             </div>
           </div>
           <div style="text-align:right;">
-            <div style="font-size:18px; font-weight:900; color:#fff;">${item.score || 0}</div>
+            <div style="font-size:18px; font-weight:900; color:#fff;">${apexScore}</div>
             <div style="font-size:10px; color:var(--text-muted); text-transform:uppercase;">Apex Points</div>
           </div>
         </div>

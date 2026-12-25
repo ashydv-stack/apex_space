@@ -322,6 +322,10 @@ class AppRouter {
       a.download = `Apex_Dashboard_Backup_${new Date().toISOString().split('T')[0]}.json`;
       a.click();
       URL.revokeObjectURL(url);
+
+      if (window.apexAmplify && typeof window.apexAmplify.saveBackupMetadata === 'function') {
+        await window.apexAmplify.saveBackupMetadata(data);
+      }
     } catch (err) {
       console.error('Failed to export backup:', err);
       alert('Failed to generate backup JSON.');

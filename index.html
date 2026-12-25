@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apex — Personal Diary & Productivity Dashboard</title>
+  <meta name="description" content="Privacy-first local diary, college notes library, work log, timetable, goals, buy list, music hub, and study streak dashboard.">
+  
+  <!-- CSS Stylesheets (cache-busted for GitHub Pages) -->
+  <link rel="stylesheet" href="styles/main.css?v=20261208">
+  <link rel="stylesheet" href="styles/transitions.css?v=20261208">
+  <link rel="stylesheet" href="styles/responsive.css?v=20261208">
+
+  <!-- Firebase v10 SDKs (Compat client builds for static GitHub Pages hosting) -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
+</head>
+<body>
+
+  <!-- APEX SPACE CINEMATIC INTRO OVERLAY (First visit per session) -->
+  <div id="apex-intro-overlay" class="apex-intro-container" style="display: none;">
+    <div class="apex-intro-bg-glow"></div>
+    <div class="apex-intro-grid"></div>
+    <div class="apex-intro-scanline"></div>
+
+    <div class="apex-intro-content">
+      <!-- High-Tech Header Badge -->
+      <div class="apex-intro-badge">
+        <span class="apex-intro-pulse-dot"></span>
+        <span>APEX OS // QUANTUM PLATFORM v4.0</span>
+      </div>
+
+      <!-- Bigger Hologram Crest -->
+      <div class="apex-intro-crest-wrap">
+        <div class="apex-intro-ring-outer"></div>
+        <div class="apex-intro-ring-mid"></div>
+        <div class="apex-intro-ring"></div>
+        <div class="apex-intro-logo">▲</div>
+      </div>
+
+      <!-- Bigger Typographic Headline & Tagline -->
+      <h1 class="apex-intro-title">APEX SPACE</h1>
+      <p class="apex-intro-tagline">PERSONAL INTELLIGENCE &amp; PRODUCTIVITY SANCTUARY</p>
+
+      <!-- Holographic Progress Track -->
+      <div class="apex-intro-progress-wrap">
+        <div class="apex-intro-progress-bar" id="apex-intro-progress-bar"></div>
+      </div>
+
+      <!-- Cyber Status Line -->
+      <div class="apex-intro-status">
+        <span class="apex-intro-dot"></span>
+        <span id="apex-intro-status-text">INITIALIZING QUANTUM CORE...</span>
+      </div>
+
+      <!-- Skip button -->
+      <button id="apex-intro-skip-btn" class="apex-intro-skip" type="button">Skip Intro ➔</button>
+    </div>
+  </div>
+
+  <!-- Dynamic Motion Background Canvas -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Main Application Wrapper -->
+  <div id="app-container">
+
+    <!-- MOBILE HAMBURGER TOGGLE -->
+    <button id="mobile-menu-btn" aria-label="Toggle navigation menu">
+      <span></span><span></span><span></span>
+    </button>
+    <!-- SIDEBAR OVERLAY (Mobile backdrop) -->
+    <div id="sidebar-overlay"></div>
+
+    <!-- SIDEBAR NAVIGATION -->
+    <aside id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-icon">▲</div>
+        <div class="brand-name">Apex Space</div>
+      </div>
+
+      <nav class="nav-menu">
+        <!-- PERSONAL -->
+        <div class="nav-section-label">PERSONAL</div>
+        <div class="nav-item active" data-tab="diary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+          <span>Diary</span>
+        </div>
+
+        <div class="nav-item" data-tab="notes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+          <span>College Notes</span>
+        </div>
+
+        <div class="nav-item" data-tab="streak">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3.5z"></path></svg>
+          <span>Study Streak</span>
+        </div>
+
+        <!-- SOCIAL -->
+        <div class="nav-section-label">SOCIAL</div>
+        <div class="nav-item" data-tab="social">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          <span>Social Hub</span>
+        </div>
+
+        <div class="nav-item" data-tab="competition">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"></path></svg>
+          <span>Competition Hub</span>
+        </div>
+
+        <!-- ACADEMIC -->
+        <div class="nav-section-label">ACADEMIC</div>
+        <div class="nav-item" data-tab="courses">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>
+          <span>Courses</span>
+        </div>
+
+        <div class="nav-item" data-tab="library">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+          <span>Library</span>
+        </div>
+
+        <!-- PRODUCTIVITY -->
+        <div class="nav-section-label">PRODUCTIVITY</div>
+        <div class="nav-item" data-tab="worklog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+          <span>Work Log</span>
+        </div>
+
+        <div class="nav-item" data-tab="timetable">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <span>Timetable</span>
+        </div>
+
+        <div class="nav-item" data-tab="goals">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+          <span>Goals</span>
+        </div>
+
+        <div class="nav-item" data-tab="buylist">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+          <span>Buy List</span>
+        </div>
+
+        <div class="nav-item" data-tab="songs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>
+          <span>Songs & Audio</span>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="sidebar-user-card" style="margin-bottom: 8px;"></div>
+
+        <button id="btn-export-backup" class="btn-ghost">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          <span>Export Backup</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main id="main-content">
+      
+      <!-- TOP NAVIGATION & SEARCH HEADER -->
+      <header class="top-header">
+        <div class="search-bar-wrapper">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="text" id="global-search-input" class="search-input" placeholder="Search entries, college notes, work logs, goals..." autocomplete="off">
+          
+          <!-- Search Dropdown Overlay -->
+          <div id="search-results-overlay"></div>
+        </div>
+
+        <div class="header-right">
+          <div id="header-user-profile"></div>
+
+          <div class="streak-badge-mini" title="Active Study Streak">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3.5z"></path></svg>
+            <span id="header-streak-count">0 Days Streak</span>
+          </div>
+
+          <button id="theme-selector-btn" class="power-toggle-btn" title="Choose Dashboard Theme (Click to switch)">
+            <span id="theme-btn-icon">🌌</span>
+            <span id="theme-btn-text">Obsidian</span>
+          </button>
+
+          <button id="toggle-motion-btn" class="power-toggle-btn" title="Toggle Motion Animation (Battery Saver)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            <span id="motion-btn-text">Motion ON</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- VIEWPANELS CONTAINER -->
+      <div class="views-viewport">
+
+        <!-- 1. DIARY VIEW -->
+        <section id="view-diary" class="view-panel active">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Personal Diary</h2>
+              <p class="section-desc">Date-keyed journal entries with markdown formatting support.</p>
+            </div>
+            <div class="section-header-actions">
+              <input type="date" id="diary-date-picker" class="form-control" style="width: auto;">
+              <button id="btn-save-diary" class="btn-primary" style="width: auto; padding: 10px 20px;">Save Entry</button>
+            </div>
+          </div>
+
+          <div class="responsive-grid diary-grid">
+            <!-- Editor & Markdown Preview -->
+            <div class="glass-panel" style="display: flex; flex-direction: column; height: 100%;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <input type="text" id="diary-entry-title" class="form-control" placeholder="Entry Title..." style="font-size: 16px; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border-subtle); border-radius: 14px; padding: 10px 16px; line-height: 1.4; box-sizing: border-box;">
+                <div style="display: flex; gap: 8px;">
+                  <button id="btn-tab-editor" class="btn-ghost active" style="padding: 6px 12px; font-size: 12px;">Editor</button>
+                  <button id="btn-tab-preview" class="btn-ghost" style="padding: 6px 12px; font-size: 12px;">Preview</button>
+                </div>
+              </div>
+
+              <!-- Markdown Textarea -->
+              <textarea id="diary-content-input" class="form-control" style="flex: 1; min-height: 300px; font-family: var(--font-mono); font-size: 14px; line-height: 1.6;" placeholder="Write your thoughts for today... (Markdown supported: # Title, **bold**, *italic*, - list, > quote)"></textarea>
+
+              <!-- Markdown Rendered View -->
+              <div id="diary-content-preview" class="markdown-body" style="flex: 1; display: none; overflow-y: auto; padding: 12px; background: rgba(10, 10, 10, 0.6); border-radius: var(--radius-sm);"></div>
+
+              <div style="margin-top: 12px; display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted);">
+                <span id="diary-word-count">0 words</span>
+                <span>Auto-saved locally</span>
+              </div>
+            </div>
+
+            <!-- Diary History List -->
+            <div class="glass-panel" style="display: flex; flex-direction: column; overflow: hidden;">
+              <h3 style="font-size: 16px; font-weight: 600; margin-bottom: 16px;">Journal Entries</h3>
+              <div id="diary-history-list" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;">
+                <!-- Dynamically populated -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. COLLEGE NOTES & DOCUMENT READER VIEW -->
+        <section id="view-notes" class="view-panel">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">College Notes & Reader</h2>
+              <p class="section-desc">Store PDFs, study materials, & notes organized by Subject. Read directly in-app without searching folders!</p>
+            </div>
+            <button id="btn-open-note-modal" class="btn-primary" style="width: auto;">+ Upload / Add Note</button>
+          </div>
+
+          <!-- Subject Filter Tabs -->
+          <div class="filter-tabs-row">
+            <button class="btn-ghost note-filter-btn active" data-subject="all">All Subjects</button>
+            <button class="btn-ghost note-filter-btn" data-subject="Computer Science">Computer Science</button>
+            <button class="btn-ghost note-filter-btn" data-subject="Math">Math</button>
+            <button class="btn-ghost note-filter-btn" data-subject="Physics">Physics</button>
+            <button class="btn-ghost note-filter-btn" data-subject="Misc">Misc</button>
+          </div>
+
+          <div class="responsive-grid notes-grid">
+            <!-- Notes List Sidebar -->
+            <div class="glass-panel" style="display: flex; flex-direction: column; overflow: hidden;">
+              <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 16px;">Subject Library</h3>
+              <div id="notes-list-container" style="flex: 1; overflow-y: auto;">
+                <!-- Dynamically populated notes items -->
+              </div>
+            </div>
+
+            <!-- Main Document Reader Screen -->
+            <div id="note-reader-card" class="glass-panel" style="display: flex; flex-direction: column; height: 100%; position: relative;">
+
+              <!-- Persistent Floating Fullscreen Minimize Button (Guaranteed visibility in Fullscreen) -->
+              <button id="btn-floating-minimize-note" class="floating-minimize-note" style="display: none;" title="Minimize Note / Exit Full Screen (or press Esc)">
+                <span style="font-size: 16px;">🗗</span>
+                <span>Minimize (Esc)</span>
+              </button>
+
+              <!-- Header Bar with Title, Meta, and Persistent Floating Action Toolbar -->
+              <div class="note-reader-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 12px; gap: 12px; flex-wrap: wrap; position: relative; z-index: 100010; pointer-events: all;">
+                <div style="display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;">
+                  <button id="btn-back-to-notes" class="btn-ghost" style="display: none; padding: 6px 12px; font-size: 12px; font-weight: 700; border-radius: 8px; border: 1px solid var(--border-subtle); color: var(--accent-white); white-space: nowrap; flex-shrink: 0;" title="Return to Subject Notes List">
+                    ← Back to Notes
+                  </button>
+                  <div style="min-width: 0; flex: 1;">
+                    <h3 id="note-reader-title" style="font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Select a Note to Read</h3>
+                    <p id="note-reader-meta" style="font-size: 12px; color: var(--text-muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Click any note from your college library on the left</p>
+                  </div>
+                </div>
+                
+                <!-- Quick Navigation & Reader Control Toolbar -->
+                <div id="note-reader-controls" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; position: relative; z-index: 100011; pointer-events: all;">
+                  <!-- Fullscreen / Minimize Toggle Button (FIRST for guaranteed visibility) -->
+                  <button id="btn-fullscreen-note" class="btn-ghost" style="padding: 7px 14px; font-size: 12px; font-weight: 700; background: rgba(139,92,246,0.3); border: 1px solid rgba(139,92,246,0.7); color: #ffffff; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;" title="Toggle Full Screen / Normal View (Esc)">
+                    <span id="fullscreen-btn-icon">⛶</span>
+                    <span id="fullscreen-btn-text">Full Screen</span>
+                  </button>
+
+                  <!-- Close Document Button (SECOND) -->
+                  <button id="btn-close-note-reader" class="btn-ghost" style="display: none; padding: 7px 14px; font-size: 12px; font-weight: 700; border: 1px solid rgba(255,80,80,0.5); background: rgba(239,68,68,0.2); color: #ff6b6b; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;" title="Close PDF/Note & Return to Library">
+                    <span>✕ Close Note</span>
+                  </button>
+
+                  <!-- Quick Tab Jumpers -->
+                  <div class="reader-quick-tabs" style="display: flex; align-items: center; gap: 6px;">
+                    <button type="button" class="btn-ghost" onclick="if(window.appRouter) { if(window.notesModule && window.notesModule.isFullscreen) window.notesModule.toggleFullscreen(false); window.appRouter.switchTab('social'); }" style="padding: 6px 12px; font-size: 11px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="Go to Social Hub">
+                      💬 Social Hub
+                    </button>
+                    <button type="button" class="btn-ghost" onclick="if(window.appRouter) { if(window.notesModule && window.notesModule.isFullscreen) window.notesModule.toggleFullscreen(false); window.appRouter.switchTab('diary'); }" style="padding: 6px 12px; font-size: 11px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="Go to Personal Diary">
+                      📖 Diary
+                    </button>
+                    <button type="button" class="btn-ghost" onclick="if(window.appRouter) { if(window.notesModule && window.notesModule.isFullscreen) window.notesModule.toggleFullscreen(false); window.appRouter.switchTab('timetable'); }" style="padding: 6px 12px; font-size: 11px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; color: #fff; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="Go to Timetable">
+                      📅 Timetable
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Reader Frame Container -->
+              <div id="note-reader-viewer" style="flex: 1; border-radius: var(--radius-md); overflow: hidden; display: none;"></div>
+
+              <div id="note-reader-placeholder" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); text-align: center;">
+                <div style="font-size: 48px; margin-bottom: 16px;">📚</div>
+                <h4 style="font-size: 16px; font-weight: 600; color: #fff;">In-App College Notes Reader</h4>
+                <p style="font-size: 13px; max-width: 380px; margin-top: 8px; line-height: 1.5;">Select a PDF document or markdown note from the list on the left to read it directly inside Apex Dashboard.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. SOCIAL SPACE & CLOUD COLLABORATION VIEW -->
+        <section id="view-social" class="view-panel">
+          <div class="social-header-compact">
+            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+              <h2 class="section-title" style="margin: 0; font-size: 22px;">💬 Social Hub</h2>
+              
+              <!-- Social Navigation Tabs -->
+              <div class="filter-tabs-row" style="margin: 0;">
+                <button class="btn-ghost social-nav-tab active" data-social-tab="chat" style="padding: 6px 14px; font-size: 12px;">💬 Live Chat</button>
+                <button class="btn-ghost social-nav-tab" data-social-tab="feed" style="padding: 6px 14px; font-size: 12px;">📝 Shared Feed</button>
+                <button class="btn-ghost social-nav-tab" data-social-tab="music" style="padding: 6px 14px; font-size: 12px;">🎵 Shared Music</button>
+                <button id="btn-social-tab-admin" class="btn-ghost social-nav-tab" data-social-tab="admin_users" style="display: none; border-color: rgba(255,255,255,0.4); color: #fff; padding: 6px 14px; font-size: 12px;">👑 Admin & Users</button>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button id="btn-open-create-group-modal" class="btn-primary" style="width: auto; padding: 6px 14px; font-size: 12px;">+ New Group</button>
+              <button id="btn-open-dm-modal" class="btn-ghost" style="width: auto; padding: 6px 14px; font-size: 12px;">💬 Direct Message</button>
+              <button id="btn-open-social-post-modal" class="btn-ghost" style="width: auto; padding: 6px 14px; font-size: 12px;">📝 Share Post</button>
+            </div>
+          </div>
+
+          <!-- Main Social Content -->
+          <div id="social-main-content">
+            
+            <!-- 1. WhatsApp-Style Realtime Chat Window (Maximized & Expansive) -->
+            <div id="social-chat-section" class="glass-panel">
+              
+              <!-- Left Sidebar: Channels & Friends List -->
+              <div id="chat-sidebar-panel">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-shrink: 0;">
+                  <h3 style="font-size: 14px; font-weight: 700; color: #fff; margin: 0;">👥 Channels & DMs</h3>
+                  <div style="display: flex; align-items: center; gap: 4px;">
+                    <button id="btn-quick-create-group" class="btn-ghost" style="padding: 2px 8px; font-size: 11px;" onclick="if(window.socialModule) window.socialModule.openCreateGroupModal();" title="Create Group">+ Group</button>
+                    <button id="btn-quick-start-dm" class="btn-ghost" style="padding: 2px 8px; font-size: 11px;" onclick="if(window.socialModule) window.socialModule.openStartDmModal();" title="New Direct Chat">+ DM</button>
+                    <button id="btn-collapse-sidebar" class="btn-ghost" style="padding: 2px 7px; font-size: 12px;" onclick="if(window.socialModule) window.socialModule.toggleSidebar();" title="Hide Channels Sidebar">◀</button>
+                  </div>
+                </div>
+
+                <!-- Group Channels List -->
+                <div id="chat-rooms-list" style="overflow-y: auto; max-height: 180px; margin-bottom: 12px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 10px; flex-shrink: 0;"></div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-shrink: 0;">
+                  <span style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Direct Messages</span>
+                  <button type="button" id="btn-open-friend-requests-modal" class="btn-ghost" style="padding: 2px 7px; font-size: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); display: flex; align-items: center; gap: 4px; cursor: pointer;" title="Manage Friend Requests & Friends">
+                    <span>👥 Friends</span>
+                    <span id="friend-requests-badge" style="display: none; background: #ff4d4d; color: #fff; font-weight: 800; font-size: 9px; padding: 1px 5px; border-radius: 8px;">0</span>
+                  </button>
+                </div>
+
+                <!-- Direct Chats List -->
+                <div id="chat-direct-list" style="flex: 1; overflow-y: auto; min-height: 0;"></div>
+              </div>
+
+              <!-- Right Area: WhatsApp-style Active Conversation Window -->
+              <div id="chat-main-window">
+                
+                <!-- Chat Active View Container -->
+                <div id="chat-active-window" style="display: flex; flex-direction: column; height: 100%; width: 100%; overflow: hidden;">
+                  
+                  <!-- Conversation Header -->
+                  <div style="padding: 12px 18px; border-bottom: 1px solid var(--border-subtle); background: rgba(14, 14, 14, 0.9); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <!-- Mobile Back Button -->
+                      <button id="btn-mobile-chat-back" class="btn-ghost" style="display: none; padding: 4px 8px; font-size: 12px;" title="Back to Channels">← Channels</button>
+
+                      <!-- Desktop Sidebar Expand/Collapse Toggle -->
+                      <button id="btn-toggle-sidebar-desktop" class="btn-ghost" style="padding: 4px 9px; font-size: 12px; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;" onclick="if(window.socialModule) window.socialModule.toggleSidebar();" title="Toggle Side Channels">
+                        <span id="sidebar-toggle-icon">◀</span> Side Channels
+                      </button>
+
+                      <div id="active-chat-avatar" style="width: 36px; height: 36px; min-width: 36px; border-radius: 50%; background: #ffffff; color: #000; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; overflow: hidden;">
+                        🌐
+                      </div>
+                      <div>
+                        <div id="active-chat-title" style="font-size: 15px; font-weight: 700; color: #fff;">General Lounge</div>
+                        <div style="display: flex; align-items: center; gap: 8px; margin-top: 2px;">
+                          <div id="active-chat-subtitle" style="font-size: 11px; color: var(--text-muted);">Public community group for all friends</div>
+                          <div id="active-chat-status" style="font-size: 11px; color: #34c759; display: none;"></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Name / Handle Badge with Change Name, Incognito, Notifications, and Clear Chat Buttons -->
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                      <div id="chat-anon-badge" style="font-size: 12px; color: var(--text-muted); cursor: pointer;" title="Click to customize your profile and handle">
+                        Chatting as: <strong id="chat-handle-display" style="color: #fff; font-weight: 700;">Anonymous</strong>
+                      </div>
+                      <button type="button" id="btn-chat-notifications" class="btn-ghost" style="padding: 4px 10px; font-size: 11px; border: 1px solid rgba(255,255,255,0.2); border-radius: 14px; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; transition: all 0.2s;" title="Click to Mute or Unmute Chat Sound & Push Notifications">
+                        🔊 Sound: <strong>ON</strong> (Click to Mute)
+                      </button>
+                      <button type="button" id="btn-admin-incognito" class="btn-ghost" style="display: none; padding: 4px 10px; font-size: 11px; border: 1px solid rgba(255,255,255,0.25); border-radius: 14px; color: var(--text-muted); cursor: pointer; align-items: center; gap: 4px; transition: all 0.2s;" title="Toggle Admin Incognito Mode (Hide ADMIN badge)">
+                        🎭 Incognito: <strong>OFF</strong>
+                      </button>
+                      <button type="button" id="btn-edit-chat-name" class="btn-ghost" style="padding: 4px 10px; font-size: 11px; border: 1px solid rgba(255,255,255,0.3); border-radius: 14px; color: #fff;" title="Customize your Profile Photo & Handle">
+                        🖼️ Profile & Handle
+                      </button>
+                      <button type="button" id="btn-clear-chat" class="btn-ghost" style="padding: 4px 10px; font-size: 11px; border: 1px solid rgba(255,80,80,0.35); border-radius: 14px; color: #ff6b6b; display: inline-flex; align-items: center; gap: 4px;" title="Clear all messages in this conversation">
+                        🧹 Clear Chat
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- 📌 Pinned Message Banner (Admin-controlled, live) -->
+                  <div id="chat-pinned-banner" style="display: none; padding: 8px 16px; background: linear-gradient(90deg, rgba(255,200,0,0.12), rgba(255,200,0,0.04)); border-bottom: 1px solid rgba(255,200,0,0.25); flex-shrink: 0; align-items: center; gap: 10px; cursor: pointer;" onclick="if(window.socialModule) window.socialModule.scrollToPinnedMessage();" title="Jump to pinned message">
+                    <span style="font-size: 14px; flex-shrink: 0;">📌</span>
+                    <div style="flex: 1; min-width: 0;">
+                      <div style="font-size: 10px; font-weight: 700; color: rgba(255,200,0,0.8); text-transform: uppercase; letter-spacing: 0.5px;">Pinned Message</div>
+                      <div id="chat-pinned-text" style="font-size: 12px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;"></div>
+                    </div>
+                    <button type="button" id="btn-unpin-msg" onclick="event.stopPropagation(); if(window.socialModule) window.socialModule.unpinMessage();" style="display: none; background: transparent; border: none; cursor: pointer; font-size: 13px; color: rgba(255,200,0,0.7); padding: 2px 6px; border-radius: 6px; flex-shrink: 0;" title="Unpin message">✕</button>
+                  </div>
+
+                  <!-- Messages Stream Body (Scrollable, min-height 0 ensures it doesn't push form down) -->
+                  <div id="active-chat-messages" style="flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column;"></div>
+
+                  <!-- Quoted Reply Preview Chip -->
+                  <div id="chat-reply-preview" style="display: none; padding: 8px 16px; background: rgba(255,255,255,0.06); border-top: 1px solid var(--border-subtle); border-left: 4px solid #ffffff; align-items: center; justify-content: space-between; flex-shrink: 0;">
+                    <div style="display: flex; flex-direction: column; gap: 2px; overflow: hidden; max-width: calc(100% - 30px);">
+                      <div style="font-size: 11px; font-weight: 700; color: #ffffff; display: flex; align-items: center; gap: 6px;">
+                        <span>↩️ Replying to</span>
+                        <span id="reply-preview-sender" style="color: #c0c0c0;">Friend</span>
+                      </div>
+                      <span id="reply-preview-text" style="font-size: 11px; color: var(--text-muted); text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">Message preview...</span>
+                    </div>
+                    <button type="button" id="btn-cancel-reply" class="btn-ghost" style="padding: 2px 6px; font-size: 12px; color: var(--text-muted);" onclick="if(window.socialModule) window.socialModule.clearReply();" title="Cancel Reply">✕</button>
+                  </div>
+
+                  <!-- Attachment Preview Chip -->
+                  <div id="chat-attachment-preview" style="display: none; padding: 8px 16px; background: rgba(255,255,255,0.08); border-top: 1px solid var(--border-subtle); align-items: center; justify-content: space-between; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #fff; overflow: hidden;">
+                      <span id="attachment-preview-name" style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">📎 Attachment</span>
+                    </div>
+                    <button type="button" id="btn-remove-attachment" class="btn-ghost" style="padding: 2px 6px; font-size: 11px; color: var(--accent-red);" title="Remove Attachment">✕</button>
+                  </div>
+
+                  <!-- Floating Emoji & Sticker Picker Popover -->
+                  <div id="chat-emoji-picker" class="glass-panel" style="display: none; position: absolute; bottom: 70px; left: 20px; width: 340px; max-height: 290px; overflow-y: auto; z-index: 100; padding: 14px; background: rgba(18, 18, 18, 0.98); border: 1px solid var(--border-glow); border-radius: var(--radius-md); box-shadow: 0 10px 40px rgba(0,0,0,0.9);">
+                    <!-- Tabs: Emojis vs Stickers -->
+                    <div style="display: flex; gap: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px;">
+                      <button type="button" id="tab-picker-emojis" class="btn-ghost" style="padding: 5px 12px; font-size: 12px; font-weight: 700; color: #fff; background: rgba(255,255,255,0.15); border-radius: 12px; cursor: pointer;">😀 Emojis</button>
+                      <button type="button" id="tab-picker-stickers" class="btn-ghost" style="padding: 5px 12px; font-size: 12px; font-weight: 600; color: var(--text-muted); border-radius: 12px; cursor: pointer;">✨ Stickers</button>
+                    </div>
+
+                    <!-- Emojis View -->
+                    <div id="picker-view-emojis">
+                      <div id="chat-emoji-grid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; font-size: 22px; text-align: center;">
+                        <!-- Emojis populated by JS -->
+                      </div>
+                    </div>
+
+                    <!-- Stickers View -->
+                    <div id="picker-view-stickers" style="display: none;">
+                      <button type="button" id="btn-add-custom-sticker" class="btn-ghost" style="width: 100%; padding: 8px 12px; background: rgba(255,255,255,0.08); border: 1px dashed rgba(255,255,255,0.4); border-radius: 8px; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 10px;" title="Upload your own custom sticker or picture">
+                        <span>➕ Upload Custom Sticker</span>
+                      </button>
+                      <input type="file" id="sticker-file-input" accept="image/*,.png,.jpg,.jpeg,.gif,.webp" style="display: none;">
+                      
+                      <div id="chat-stickers-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; max-height: 180px; overflow-y: auto; padding: 4px;">
+                        <!-- Stickers populated by JS -->
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Read-Only Notice Bar for Announcements Channel (shown to non-admin users) -->
+                  <div id="announcements-notice-bar" style="display: none; padding: 12px 18px; border-top: 1px solid var(--border-subtle); background: rgba(14, 14, 14, 0.98); align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0; flex-wrap: wrap;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                      <span style="font-size: 22px;">📢</span>
+                      <div>
+                        <div style="font-size: 13px; font-weight: 700; color: #fff;">Official Announcements Channel (Read-Only)</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">Only Admin can post here. Have feedback or found an issue?</div>
+                      </div>
+                    </div>
+                    <button type="button" id="btn-open-feedback-from-announcements" class="btn-primary" style="width: auto; padding: 8px 18px; font-size: 12px; border-radius: 10px;">
+                      <span>💡 Suggest Feature / 🐞 Report Bug</span>
+                    </button>
+                  </div>
+
+                  <!-- Chat Input Bar (Fully pinned at bottom of window with Attachments, Emojis & Polls) -->
+                  <form id="form-chat-send" style="padding: 12px 16px; border-top: 1px solid var(--border-subtle); background: rgba(10, 10, 10, 0.98); display: flex; gap: 8px; align-items: center; flex-shrink: 0; position: relative;">
+                    <!-- Hidden File Input for PDF, Word Docs, Photos, Audio, Music -->
+                    <input type="file" id="chat-file-input" accept="audio/*,image/*,.pdf,.doc,.docx,.txt,.md,.ppt,.pptx,.xls,.xlsx,.csv,.zip,.*" style="display: none;">
+                    
+                    <button type="button" id="btn-chat-attach" class="btn-ghost" style="padding: 8px 12px; font-size: 16px; flex-shrink: 0; border-radius: var(--radius-md); cursor: pointer;" title="Attach PDF, Word Document, Photo, or Audio Track">
+                      📎
+                    </button>
+
+                    <!-- Emoji Picker Button -->
+                    <button type="button" id="btn-chat-emoji" class="btn-ghost" style="padding: 8px 10px; font-size: 16px; flex-shrink: 0; border-radius: var(--radius-md); cursor: pointer;" title="Insert Emoji or Sticker">
+                      😀
+                    </button>
+
+                    <!-- Group Poll Creation Button -->
+                    <button type="button" id="btn-chat-poll" class="btn-ghost" style="padding: 8px 10px; font-size: 16px; flex-shrink: 0; border-radius: var(--radius-md); cursor: pointer;" title="Create Live Group Poll">
+                      📊
+                    </button>
+
+                    <textarea id="chat-message-input" class="form-control" placeholder="Type a message... (Press Enter to send, Shift+Enter for new line)" rows="1" style="padding: 10px 14px; font-size: 13px; flex: 1; min-width: 140px; background: rgba(255,255,255,0.06); border: 1px solid var(--border-subtle); color: #fff; border-radius: var(--radius-md); resize: none; overflow-y: auto; max-height: 140px; line-height: 1.5; font-family: inherit; height: 42px; box-sizing: border-box;"></textarea>
+                    
+                    <button type="submit" id="btn-chat-submit" class="btn-primary" style="width: auto; padding: 12px 20px; border-radius: var(--radius-md); flex-shrink: 0; font-weight: 600;">
+                      <span>Send</span>
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </button>
+                  </form>
+                </div>
+
+                <!-- Empty State (if no chat selected) -->
+                <div id="chat-empty-state" style="display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--text-muted); padding: 32px;">
+                  <div style="font-size: 48px; margin-bottom: 16px;">💬</div>
+                  <h4 style="font-size: 18px; font-weight: 700; color: #fff;">Select a Group or Friend</h4>
+                  <p style="font-size: 13px; max-width: 360px; margin-top: 8px; line-height: 1.5;">Choose a group channel from the left or click Direct Message to chat with any friend in realtime.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Shared Feed Posts -->
+            <div id="social-notes-feed" style="display: none; max-width: 800px; margin: 0 auto;"></div>
+
+            <!-- 3. Shared Songs Feed -->
+            <div id="social-songs-feed" style="display: none; max-width: 800px; margin: 0 auto;"></div>
+
+            <!-- 4. Admin Users Directory -->
+            <div id="social-admin-users-view" style="display: none; max-width: 800px; margin: 0 auto;"></div>
+          </div>
+        </section>
+
+        <!-- 4. WORK LOG VIEW -->
+        <section id="view-worklog" class="view-panel">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Work Log</h2>
+              <p class="section-desc">Track tasks across projects, college work, freelance, and misc.</p>
+            </div>
+            <button id="btn-open-worklog-modal" class="btn-primary" style="width: auto;">+ New Work Entry</button>
+          </div>
+
+          <!-- Tag Filter Tabs -->
+          <div class="filter-tabs-row">
+            <button class="btn-ghost work-filter-btn active" data-tag="all">All</button>
+            <button class="btn-ghost work-filter-btn" data-tag="project">Project</button>
+            <button class="btn-ghost work-filter-btn" data-tag="college">College</button>
+            <button class="btn-ghost work-filter-btn" data-tag="freelance">Freelance</button>
+            <button class="btn-ghost work-filter-btn" data-tag="misc">Misc</button>
+          </div>
+
+          <div id="worklog-cards-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px;">
+            <!-- Dynamically populated worklog items -->
+          </div>
+        </section>
+
+        <!-- 4. TIMETABLE VIEW -->
+        <section id="view-timetable" class="view-panel">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Weekly Timetable</h2>
+              <p class="section-desc">Interactive weekly schedule grid. Click any slot to edit activity.</p>
+            </div>
+          </div>
+
+          <div class="glass-panel" style="overflow-x: auto;">
+            <table id="timetable-matrix" style="width: 100%; border-collapse: separate; border-spacing: 6px;">
+              <thead>
+                <tr>
+                  <th style="width: 80px; text-align: left; color: var(--text-muted); font-size: 12px;">Time</th>
+                  <th>Mon</th>
+                  <th>Tue</th>
+                  <th>Wed</th>
+                  <th>Thu</th>
+                  <th>Fri</th>
+                  <th>Sat</th>
+                  <th>Sun</th>
+                </tr>
+              </thead>
+              <tbody id="timetable-body">
+                <!-- Dynamically populated time slots -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 5. GOALS VIEW -->
+        <section id="view-goals" class="view-panel">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Goals & Targets</h2>
+              <p class="section-desc">Track medium and long-term milestones with progress meters.</p>
+            </div>
+            <button id="btn-open-goal-modal" class="btn-primary" style="width: auto;">+ Add Goal</button>
+          </div>
+
+          <div id="goals-list-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px;">
+            <!-- Dynamically populated goals -->
+          </div>
+        </section>
+
+        <!-- 6. BUY LIST VIEW -->
+        <section id="view-buylist" class="view-panel">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Buy List & Savings Tracker</h2>
+              <p class="section-desc">Manage wishlist items and track saved funds towards purchases.</p>
+            </div>
+            <button id="btn-open-buy-modal" class="btn-primary" style="width: auto;">+ Add Item</button>
+          </div>
+
+          <div id="buylist-items-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px;">
+            <!-- Dynamically populated buy items -->
+          </div>
+        </section>
+
+        <!-- 7. SONGS & AUDIO VIEW -->
+        <section id="view-songs" class="view-panel">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Music Player & Audio Hub</h2>
+              <p class="section-desc">Uploaded tracks stored in IndexedDB (Max 50MB per file).</p>
+            </div>
+            <div>
+              <input type="file" id="audio-file-input" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.mpeg,.wma" multiple style="display: none;">
+              <button id="btn-upload-song" class="btn-primary" style="width: auto;">🎵 Upload Track</button>
+            </div>
+          </div>
+
+          <div class="responsive-grid songs-grid">
+            
+            <!-- Sleek Circular Vinyl Audio Player Card -->
+            <div class="player-card-container">
+              
+              <!-- Circular Disc Art with Progress Ring -->
+              <div class="circular-art-wrapper">
+                <svg class="art-progress-svg" viewBox="0 0 200 200">
+                  <circle class="art-progress-circle-bg" cx="100" cy="100" r="90"></circle>
+                  <circle id="player-progress-ring" class="art-progress-circle-fill" cx="100" cy="100" r="90"></circle>
+                </svg>
+                
+                <div id="album-disc" class="album-disc-inner">
+                  <div class="album-center-badge">▲</div>
+                </div>
+              </div>
+
+              <!-- Track Metadata -->
+              <h3 id="player-track-title" class="player-song-title">No Track Playing</h3>
+              <p id="player-track-artist" class="player-song-artist">Upload or select a track from library</p>
+
+              <div class="player-time-display">
+                <span id="player-current-time">00:00</span>
+                <span>|</span>
+                <span id="player-total-duration">00:00</span>
+              </div>
+
+              <!-- Seeker Range Slider -->
+              <input type="range" id="player-seeker-input" min="0" max="100" value="0" style="width: 100%; cursor: pointer; margin-bottom: 20px; accent-color: #ffffff;">
+
+              <!-- Playback Controls Bar -->
+              <div class="player-controls-row">
+                <button id="player-shuffle-btn" class="control-icon-btn" title="Shuffle">🔀</button>
+                <button id="player-prev-btn" class="control-icon-btn" title="Previous">⏮</button>
+                
+                <button id="player-play-btn" class="control-play-main" title="Play / Pause">▶</button>
+                
+                <button id="player-next-btn" class="control-icon-btn" title="Next">⏭</button>
+                <button id="player-repeat-btn" class="control-icon-btn" title="Repeat">🔁</button>
+              </div>
+
+              <!-- Animated Audio Waveform Visualizer -->
+              <div id="waveform-visualizer" class="waveform-container">
+                <div class="wave-bar"></div>
+                <div class="wave-bar"></div>
+                <div class="wave-bar"></div>
+                <div class="wave-bar"></div>
+                <div class="wave-bar"></div>
+                <div class="wave-bar"></div>
+                <div class="wave-bar"></div>
+                <div class="wave-bar"></div>
+              </div>
+
+              <!-- Hidden Native Audio Element -->
+              <audio id="main-audio-player" style="display: none;"></audio>
+            </div>
+
+            <!-- Playlist Library View -->
+            <div class="glass-panel" style="display: flex; flex-direction: column;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h3 style="font-size: 18px; font-weight: 700;">Track Library</h3>
+                <span id="songs-count-badge" style="font-size: 12px; color: var(--text-muted);">0 Tracks</span>
+              </div>
+
+              <div id="songs-playlist-container" style="flex: 1; overflow-y: auto;">
+                <!-- Dynamically populated track list -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. STUDY STREAK VIEW -->
+        <section id="view-streak" class="view-panel">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Study Streak & Activity</h2>
+              <p class="section-desc">GitHub-style 52-week activity matrix. Earn streak points daily!</p>
+            </div>
+            <button id="btn-check-studied-today" class="btn-primary" style="width: auto;">🔥 Mark "I Studied Today"</button>
+          </div>
+
+          <div class="glass-panel" style="margin-bottom: 24px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+              <h3 style="font-size: 16px;">365 Days Activity Grid</h3>
+              <span id="streak-total-active-days" style="font-size: 13px; color: #ffffff;">0 Total Active Days</span>
+            </div>
+            
+            <div style="overflow-x: auto; padding-bottom: 8px;">
+              <svg id="streak-heatmap-svg" width="820" height="130"></svg>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; color: var(--text-muted);">
+              <span>Less</span>
+              <span class="heatmap-cell heatmap-level-0" style="display: inline-block;"></span>
+              <span class="heatmap-cell heatmap-level-1" style="display: inline-block;"></span>
+              <span class="heatmap-cell heatmap-level-2" style="display: inline-block;"></span>
+              <span class="heatmap-cell heatmap-level-3" style="display: inline-block;"></span>
+              <span>More</span>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    <!-- COMPETITION HUB VIEW -->
+        <section id="view-competition" class="view-panel">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Gamified Competition Hub</h2>
+              <p class="section-desc">Link your GitHub, LeetCode, TryHackMe, &amp; CodeChef profiles to calculate your Apex Score and rank on the Leaderboard!</p>
+            </div>
+            <button id="btn-open-link-profiles" class="btn-primary" style="width: auto;">🔗 Link Profiles (GitHub / LeetCode / THM)</button>
+          </div>
+
+          <!-- Dual Filter Tabs: Global vs My College -->
+          <div class="filter-tabs-row" style="margin-bottom: 16px;">
+            <button id="tab-leaderboard-global" class="btn-ghost active" style="padding: 8px 18px; font-weight: 700;">🌐 Global Leaderboard</button>
+            <button id="tab-leaderboard-college" class="btn-ghost" style="padding: 8px 18px; font-weight: 700;">🎓 My College Only</button>
+          </div>
+
+          <!-- Leaderboard Container -->
+          <div id="competition-leaderboard-list">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+      <!-- COURSES VIEW -->
+        <section id="view-courses" class="view-panel">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">Courses & Skill Tracks</h2>
+              <p class="section-desc">Free & recommended course tracks to build engineering skills. Save any course directly to your Buy List!</p>
+            </div>
+          </div>
+
+          <div id="courses-grid-container" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px;">
+            <!-- Dynamically populated -->
+          </div>
+        </section>
+
+        <!-- DIGITAL LIBRARY VIEW -->
+        <section id="view-library" class="view-panel">
+
+          <!-- Sub-tab bar -->
+          <div style="display:flex; gap:8px; margin-bottom:24px; flex-wrap:wrap; align-items:center;">
+            <button class="filter-chip active" id="lib-tab-books" onclick="window.libraryModule && window.libraryModule.switchLibTab('books')">📖 Textbooks</button>
+            <button class="filter-chip" id="lib-tab-hub" onclick="window.libraryModule && window.libraryModule.switchLibTab('hub')">📂 Notes &amp; Papers</button>
+          </div>
+
+          <!-- TEXTBOOKS PANEL -->
+          <div id="lib-panel-books">
+            <div class="section-header">
+              <div>
+                <h2 class="section-title">Digital Library &amp; Textbooks</h2>
+                <p class="section-desc">Open access academic textbooks, research papers, &amp; computer science references.</p>
+              </div>
+            </div>
+            <div id="library-books-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px;">
+              <!-- Dynamically populated -->
+            </div>
+          </div>
+
+          <!-- NOTES & PAPERS HUB PANEL -->
+          <div id="lib-panel-hub" style="display:none;">
+            <!-- Gate: not verified -->
+            <div id="hub-gate" style="display:none; flex-direction:column; align-items:center; justify-content:center; min-height:320px; gap:16px; text-align:center;">
+              <div style="font-size:52px;">🔒</div>
+              <h3 style="font-size:20px; font-weight:700; color:var(--text-main);">College Email Verification Required</h3>
+              <p style="font-size:14px; color:var(--text-muted); max-width:360px;">Verify your college email in your Profile to access and upload notes &amp; question papers for your college.</p>
+              <button class="btn-primary" style="padding:12px 28px; border-radius:var(--radius-pill);" onclick="document.getElementById('modal-profile')?.classList.add('active')">Go to Profile →</button>
+            </div>
+            <!-- Main hub -->
+            <div id="hub-section" style="display:none;">
+              <div class="section-header" style="flex-wrap:wrap; gap:12px;">
+                <div>
+                  <h2 class="section-title">Notes &amp; Question Papers</h2>
+                  <p class="section-desc">Shared by students of <span id="hub-domain-badge" style="color:var(--accent-white); font-weight:700;"></span></p>
+                </div>
+                <button id="btn-hub-upload" class="btn-primary" style="padding:11px 22px; border-radius:var(--radius-pill); display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:700; white-space:nowrap; align-self:flex-start;">
+                  <span>📤</span> Upload File
+                </button>
+              </div>
+              <!-- Filters -->
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:20px;">
+                <button class="filter-chip hub-filter-type active" data-type="all">All</button>
+                <button class="filter-chip hub-filter-type" data-type="notes">📄 Notes</button>
+                <button class="filter-chip hub-filter-type" data-type="qpaper">📝 Question Papers</button>
+                <div style="width:1px; height:20px; background:var(--border-subtle); margin:0 4px;"></div>
+                <button class="filter-chip hub-filter-sem active" data-sem="all">All Sems</button>
+                <button class="filter-chip hub-filter-sem" data-sem="1">Sem 1</button>
+                <button class="filter-chip hub-filter-sem" data-sem="2">Sem 2</button>
+                <button class="filter-chip hub-filter-sem" data-sem="3">Sem 3</button>
+                <button class="filter-chip hub-filter-sem" data-sem="4">Sem 4</button>
+                <button class="filter-chip hub-filter-sem" data-sem="5">Sem 5</button>
+                <button class="filter-chip hub-filter-sem" data-sem="6">Sem 6</button>
+                <button class="filter-chip hub-filter-sem" data-sem="7">Sem 7</button>
+                <button class="filter-chip hub-filter-sem" data-sem="8">Sem 8</button>
+              </div>
+              <!-- Empty state -->
+              <div id="hub-empty" style="display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:280px; gap:14px; text-align:center;">
+                <div style="font-size:48px;">📭</div>
+                <h3 style="font-size:18px; font-weight:700; color:var(--text-muted);">No uploads yet</h3>
+                <p style="font-size:13px; color:var(--text-dim);">Be the first to share notes or question papers with your college!</p>
+              </div>
+              <!-- Uploads grid -->
+              <div id="hub-uploads-grid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:16px;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Upload Modal -->
+        <div id="modal-hub-upload" class="modal-overlay">
+          <div class="modal-container" style="max-width:500px;">
+            <div class="modal-header">
+              <h3 class="modal-title">📤 Upload Notes or Question Paper</h3>
+              <button class="close-btn" id="btn-hub-upload-close">&#x00D7;</button>
+            </div>
+            <form id="form-hub-upload">
+              <div class="form-group">
+                <label>Type</label>
+                <div style="display:flex; gap:8px; margin-top:6px;">
+                  <button type="button" class="hub-type-btn filter-chip active" data-type="notes" style="flex:1;">📄 Notes</button>
+                  <button type="button" class="hub-type-btn filter-chip" data-type="qpaper" style="flex:1;">📝 Question Paper</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="hub-title">Title</label>
+                <input type="text" id="hub-title" class="form-control" required placeholder="e.g. Data Structures Unit 3 Notes">
+              </div>
+              <div class="form-group">
+                <label for="hub-subject">Subject</label>
+                <input type="text" id="hub-subject" class="form-control" required placeholder="e.g. Data Structures &amp; Algorithms">
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                <div class="form-group">
+                  <label for="hub-semester">Semester</label>
+                  <select id="hub-semester" class="form-control" required>
+                    <option value="">Select Sem</option>
+                    <option value="1">Semester 1</option>
+                    <option value="2">Semester 2</option>
+                    <option value="3">Semester 3</option>
+                    <option value="4">Semester 4</option>
+                    <option value="5">Semester 5</option>
+                    <option value="6">Semester 6</option>
+                    <option value="7">Semester 7</option>
+                    <option value="8">Semester 8</option>
+                  </select>
+                </div>
+                <div class="form-group" id="hub-year-row" style="display:none;">
+                  <label for="hub-year">Exam Year</label>
+                  <input type="text" id="hub-year" class="form-control" placeholder="e.g. 2023">
+                </div>
+              </div>
+              <div class="form-group">
+                <label>File <span style="color:var(--text-muted); font-size:11px;">(PDF, JPG, PNG — max 25MB)</span></label>
+                <div id="hub-drop-zone" style="border:2px dashed var(--border-subtle); border-radius:var(--radius-md); padding:28px 16px; text-align:center; cursor:pointer; transition:all 0.2s; color:var(--text-muted); font-size:13px; margin-top:6px;">
+                  <div id="hub-drop-label">
+                    <span style="font-size:28px;">📂</span><br>
+                    Click or drag &amp; drop your file here<br>
+                    <span style="font-size:11px; color:var(--text-dim);">PDF, JPG, PNG — max 25MB</span>
+                  </div>
+                </div>
+                <input type="file" id="hub-file-input" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" style="display:none;">
+              </div>
+              <button type="submit" id="btn-hub-submit" class="btn-primary" style="width:100%; padding:13px; border-radius:var(--radius-pill); font-size:14px; font-weight:700; margin-top:4px;">
+                📤 Upload
+              </button>
+            </form>
+          </div>
+        </div>
+
+      </main>
+  </div>
+
+  <!-- MODALS -->
+  <!-- Add College Note Modal -->
+  <div id="modal-note" class="modal-overlay">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 class="modal-title">Upload / Add College Note</h3>
+        <button class="close-btn" data-close="modal-note">&times;</button>
+      </div>
+      <form id="form-note">
+        <div class="form-group">
+          <label for="note-title">Note Title</label>
+          <input type="text" id="note-title" class="form-control" required placeholder="e.g. Operating Systems Chapter 4 - Memory Management">
+        </div>
+        <div class="form-group">
+          <label for="note-subject">Subject / Course</label>
+          <input type="text" id="note-subject" class="form-control" required placeholder="e.g. Computer Science, Math, Physics...">
+        </div>
+        <div class="form-group">
+          <label for="note-file-input">Attach PDF, Word Document, or Image (Optional)</label>
+          <input type="file" id="note-file-input" class="form-control" accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg,.xlsx,.pptx">
+        </div>
+        <div class="form-group">
+          <label for="note-text-content">Or Write Text / Markdown Note Content</label>
+          <textarea id="note-text-content" class="form-control" placeholder="Type key formulas, lecture summary, or study points here..."></textarea>
+        </div>
+        <button type="submit" class="btn-primary">Save Note to Library</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Work Log Modal -->
+  <div id="modal-worklog" class="modal-overlay">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 class="modal-title">Add Work Log Entry</h3>
+        <button class="close-btn" data-close="modal-worklog">&times;</button>
+      </div>
+      <form id="form-worklog">
+        <div class="form-group">
+          <label for="work-title">Title</label>
+          <input type="text" id="work-title" class="form-control" required placeholder="e.g. Completed API integration">
+        </div>
+        <div class="form-group">
+          <label for="work-tag">Category Tag</label>
+          <select id="work-tag" class="form-control">
+            <option value="project">Project</option>
+            <option value="college">College</option>
+            <option value="freelance">Freelance</option>
+            <option value="misc">Misc</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="work-date">Date</label>
+          <input type="date" id="work-date" class="form-control" required>
+        </div>
+        <div class="form-group">
+          <label for="work-desc">Description</label>
+          <textarea id="work-desc" class="form-control" placeholder="Summary of work performed..."></textarea>
+        </div>
+        <button type="submit" class="btn-primary">Save Work Log</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Timetable Cell Editor Modal -->
+  <div id="modal-timetable" class="modal-overlay">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 class="modal-title">Edit Timetable Slot</h3>
+        <button class="close-btn" data-close="modal-timetable">&times;</button>
+      </div>
+      <form id="form-timetable">
+        <input type="hidden" id="slot-id">
+        <p id="slot-label" style="font-size: 14px; color: #ffffff; margin-bottom: 16px;"></p>
+        <div class="form-group">
+          <label for="slot-text">Activity / Subject</label>
+          <input type="text" id="slot-text" class="form-control" placeholder="e.g. Data Structures Lecture">
+        </div>
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+          <button type="button" id="btn-clear-slot" class="btn-ghost" style="flex: 1; color: var(--accent-red);">Clear Slot</button>
+          <button type="submit" class="btn-primary" style="flex: 2;">Save Slot</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Goal Modal -->
+  <div id="modal-goal" class="modal-overlay">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 class="modal-title">Add Goal</h3>
+        <button class="close-btn" data-close="modal-goal">&times;</button>
+      </div>
+      <form id="form-goal">
+        <div class="form-group">
+          <label for="goal-title">Goal Title</label>
+          <input type="text" id="goal-title" class="form-control" required placeholder="e.g. Learn Rust Programming">
+        </div>
+        <div class="form-group">
+          <label for="goal-desc">Description</label>
+          <textarea id="goal-desc" class="form-control" placeholder="Why this goal matters..."></textarea>
+        </div>
+        <div class="form-group">
+          <label for="goal-progress">Initial Progress (%): <span id="goal-progress-val">0%</span></label>
+          <input type="range" id="goal-progress" min="0" max="100" value="0" class="form-control" style="cursor: pointer;">
+        </div>
+        <button type="submit" class="btn-primary">Save Goal</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Buy Item Modal -->
+  <div id="modal-buy" class="modal-overlay">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 class="modal-title">Add Wishlist Item</h3>
+        <button class="close-btn" data-close="modal-buy">&times;</button>
+      </div>
+      <form id="form-buy">
+        <div class="form-group">
+          <label for="buy-name">Item Name</label>
+          <input type="text" id="buy-name" class="form-control" required placeholder="e.g. Mechanical Keyboard">
+        </div>
+        <div class="form-group">
+          <label for="buy-price">Price ($)</label>
+          <input type="number" id="buy-price" class="form-control" required min="1" step="0.01" placeholder="150.00">
+        </div>
+        <div class="form-group">
+          <label for="buy-saved">Already Saved ($)</label>
+          <input type="number" id="buy-saved" class="form-control" min="0" step="0.01" value="0">
+        </div>
+        <button type="submit" class="btn-primary">Add to Buy List</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Deposit Funds Modal -->
+  <div id="modal-deposit" class="modal-overlay">
+    <div class="modal-container">
+      <div class="modal-header">
+        <h3 class="modal-title">Add Savings Deposit</h3>
+        <button class="close-btn" data-close="modal-deposit">&times;</button>
+      </div>
+      <form id="form-deposit">
+        <input type="hidden" id="deposit-item-id">
+        <p id="deposit-item-title" style="font-size: 14px; font-weight: 600; margin-bottom: 16px;"></p>
+        <div class="form-group">
+          <label for="deposit-amount">Amount Saved ($)</label>
+          <input type="number" id="deposit-amount" class="form-control" required min="1" step="0.01" placeholder="25.00">
+        </div>
+        <button type="submit" class="btn-primary">Add Savings</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- AUTHENTICATION MODAL (Firebase Sign-in / Sign-up) -->
+  <div id="modal-auth" class="modal-overlay">
+    <div class="modal-container" style="max-width: 440px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="width: 32px; height: 32px; border-radius: 50%; background: #fff; color: #000; display: flex; align-items: center; justify-content: center; font-weight: 800;">▲</div>
+          <h3 class="modal-title">Apex Cloud Account</h3>
+        </div>
+        <button class="close-btn" data-close="modal-auth">&times;</button>
+      </div>
+
+      <!-- Sign In Box -->
+      <div id="auth-box-login">
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.5;">
+          Connect your account to collaborate, share notes, post comments, and listen to music with friends.
+        </p>
+
+        <div id="login-error-msg" style="display: none; padding: 10px; margin-bottom: 16px; border-radius: var(--radius-sm); background: rgba(255,77,77,0.15); border: 1px solid var(--accent-red); color: #ff8080; font-size: 12px;"></div>
+
+        <form id="form-login">
+          <div class="form-group">
+            <label for="login-email">Email Address</label>
+            <input type="email" id="login-email" class="form-control" required placeholder="you@example.com" autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label for="login-password">Password</label>
+            <input type="password" id="login-password" class="form-control" required placeholder="••••••••" autocomplete="current-password">
+          </div>
+          <button type="submit" class="btn-primary" style="margin-top: 8px;">Sign In</button>
+        </form>
+
+        <div style="display: flex; align-items: center; gap: 12px; margin: 18px 0;">
+          <div style="flex: 1; height: 1px; background: var(--border-subtle);"></div>
+          <span style="font-size: 11px; color: var(--text-dim); text-transform: uppercase;">or</span>
+          <div style="flex: 1; height: 1px; background: var(--border-subtle);"></div>
+        </div>
+
+        <button type="button" class="btn-ghost btn-google-signin" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px;">
+          <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#ffffff" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#ffffff" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#ffffff" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#ffffff" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <p style="text-align: center; margin-top: 20px; font-size: 12px; color: var(--text-muted);">
+          Don't have an account? <a href="#" id="btn-switch-to-signup" style="color: #fff; font-weight: 600; text-decoration: underline;">Create one now</a>
+        </p>
+      </div>
+
+      <!-- Sign Up Box -->
+      <div id="auth-box-signup" style="display: none;">
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.5;">
+          Create a free account to collaborate with friends on Apex Cloud.
+        </p>
+
+        <div id="signup-error-msg" style="display: none; padding: 10px; margin-bottom: 16px; border-radius: var(--radius-sm); background: rgba(255,77,77,0.15); border: 1px solid var(--accent-red); color: #ff8080; font-size: 12px;"></div>
+
+        <form id="form-signup">
+          <div class="form-group">
+            <label for="signup-name">Your Name / Handle</label>
+            <input type="text" id="signup-name" class="form-control" required placeholder="e.g. Apex User">
+          </div>
+          <div class="form-group">
+            <label for="signup-email">Email Address <span style="font-size: 11px; color: #00e676;">(Use your .edu / .edu.in email to get Verified Student status!)</span></label>
+            <input type="email" id="signup-email" class="form-control" required placeholder="student@college.edu.in or personal email" autocomplete="email">
+          </div>
+          <div class="form-group">
+            <label for="signup-password">Choose Password</label>
+            <input type="password" id="signup-password" class="form-control" required minlength="6" placeholder="At least 6 characters" autocomplete="new-password">
+          </div>
+          <button type="submit" class="btn-primary" style="margin-top: 8px;">Create Account</button>
+        </form>
+
+        <div style="display: flex; align-items: center; gap: 12px; margin: 18px 0;">
+          <div style="flex: 1; height: 1px; background: var(--border-subtle);"></div>
+          <span style="font-size: 11px; color: var(--text-dim); text-transform: uppercase;">or</span>
+          <div style="flex: 1; height: 1px; background: var(--border-subtle);"></div>
+        </div>
+
+        <button type="button" class="btn-ghost btn-google-signin" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px;">
+          <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#ffffff" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#ffffff" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#ffffff" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#ffffff" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
+          <span>Continue with Google</span>
+        </button>
+
+        <p style="text-align: center; margin-top: 20px; font-size: 12px; color: var(--text-muted);">
+          Already have an account? <a href="#" id="btn-switch-to-login" style="color: #fff; font-weight: 600; text-decoration: underline;">Sign In</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE SHARED POST / NOTE MODAL -->
+  <div id="modal-social-post" class="modal-overlay">
+    <div class="modal-container" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3 class="modal-title">Share Note / Post with Friends</h3>
+        <button class="close-btn" data-close="modal-social-post">&times;</button>
+      </div>
+      <form id="form-social-post">
+        <div class="form-group">
+          <label for="social-post-title">Title / Headline (Optional)</label>
+          <input type="text" id="social-post-title" class="form-control" placeholder="e.g. Key pointers from Algorithms lecture">
+        </div>
+        
+        <div class="form-group">
+          <label for="social-post-content">Message / Note Content</label>
+          <textarea id="social-post-content" class="form-control" placeholder="Write thoughts, markdown notes, code snippets, or formulas to share with friends..." style="min-height: 140px;"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="social-post-file">Attach Photo, Document, or Audio Track (Optional)</label>
+          <input type="file" id="social-post-file" class="form-control" accept="image/*,audio/*,.pdf,.doc,.docx,.txt,.md,.mp3,.wav,.ogg,.m4a,.aac,.flac">
+        </div>
+
+        <div class="form-group">
+          <label for="social-post-audience">Who can view this post?</label>
+          <select id="social-post-audience" class="form-control">
+            <option value="all">🌐 All Friends (Shared Space)</option>
+            <option value="custom">✉️ Specific Friend by Email...</option>
+          </select>
+          <input type="email" id="social-post-custom-email" class="form-control" placeholder="friend@example.com" style="display: none; margin-top: 8px;">
+        </div>
+
+        <button type="submit" class="btn-primary">Share with Friends</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- CHANGE CHAT ALIAS MODAL -->
+  <div id="modal-change-alias" class="modal-overlay">
+    <div class="modal-container" style="max-width: 440px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">🎭</span>
+          <h3 class="modal-title">Customize Chat Alias</h3>
+        </div>
+        <button class="close-btn" data-close="modal-change-alias">&times;</button>
+      </div>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+        Choose a custom username or stay anonymous. This name will appear on all your messages in General Lounge & groups:
+      </p>
+      <div class="form-group">
+        <label for="custom-alias-input">Your Chat Handle / Nickname</label>
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <input type="text" id="custom-alias-input" class="form-control" placeholder="e.g. Ayush or ShadowApex" maxlength="24" style="flex: 1; min-width: 0; padding: 11px 14px;">
+          <button type="button" id="btn-randomize-alias" class="btn-ghost" style="padding: 10px 16px; flex-shrink: 0; width: auto; white-space: nowrap; border: 1px solid var(--border-subtle); border-radius: var(--radius-md);" title="Generate cool random cyberpunk alias">🎲 Random</button>
+        </div>
+      </div>
+
+      <!-- Admin Incognito Option (Only shown to Admin) -->
+      <div id="admin-incognito-wrapper" style="display: none; margin-top: 14px; padding: 12px 14px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); border-radius: var(--radius-md);">
+        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; font-weight: 700; color: #fff; margin-bottom: 4px;">
+          <input type="checkbox" id="chk-admin-incognito" style="width: 17px; height: 17px; accent-color: #fff; cursor: pointer;">
+          <span>🎭 Chat Anonymously (Hide ADMIN Badge)</span>
+        </label>
+        <p style="font-size: 11px; color: var(--text-muted); margin: 0; padding-left: 27px; line-height: 1.4;">
+          When active, messages you send will NOT display the white <strong>ADMIN</strong> badge, allowing you to participate incognito under your custom nickname.
+        </p>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+        <button type="button" class="btn-ghost" data-close="modal-change-alias">Cancel</button>
+        <button type="button" id="btn-save-alias" class="btn-primary" style="width: auto; padding: 10px 22px;">Save Handle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE GROUP CHAT MODAL -->
+  <div id="modal-create-group" class="modal-overlay">
+    <div class="modal-container" style="max-width: 480px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">👥</span>
+          <h3 class="modal-title">Create Group Channel</h3>
+        </div>
+        <button class="close-btn" data-close="modal-create-group">&times;</button>
+      </div>
+      <form id="form-create-group">
+        <div class="form-group">
+          <label for="group-name-input">Group Name</label>
+          <input type="text" id="group-name-input" class="form-control" required placeholder="e.g. 🚀 Web Dev Project Team">
+        </div>
+        <div class="form-group">
+          <label for="group-icon-input">Group Emoji / Icon</label>
+          <input type="text" id="group-icon-input" class="form-control" placeholder="e.g. 🚀 or 📚 or 🎵" maxlength="4" value="👥">
+        </div>
+        <div class="form-group">
+          <label for="group-desc-input">Description / Purpose (Optional)</label>
+          <textarea id="group-desc-input" class="form-control" placeholder="What is this group about?" style="min-height: 80px;"></textarea>
+        </div>
+        <button type="submit" class="btn-primary">Create Group</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- START DIRECT MESSAGE MODAL -->
+  <div id="modal-start-dm" class="modal-overlay">
+    <div class="modal-container" style="max-width: 480px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">🔒</span>
+          <h3 class="modal-title">Private Direct Message</h3>
+        </div>
+        <button class="close-btn" data-close="modal-start-dm">&times;</button>
+      </div>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">Search for friends by name or handle to start a private conversation. <em>(Emails are kept strictly private)</em></p>
+      
+      <!-- Privacy Search Bar for Friends -->
+      <div style="position: relative; margin-bottom: 14px;">
+        <input type="text" id="dm-friend-search-input" class="form-control" placeholder="🔍 Search friend by name / handle..." style="padding: 10px 14px; padding-left: 36px; border-radius: var(--radius-md);">
+        <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 14px; opacity: 0.6; pointer-events: none;">🔍</span>
+      </div>
+
+      <div id="dm-friends-picker-list" style="max-height: 320px; overflow-y: auto;"></div>
+    </div>
+  </div>
+
+  <!-- PROFILE PHOTO & IDENTITY CUSTOMIZATION MODAL -->
+  <div id="modal-profile-photo" class="modal-overlay">
+    <div class="modal-container" style="max-width: 480px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">🖼️</span>
+          <h3 class="modal-title">Profile Photo & Chat Handle</h3>
+        </div>
+        <button class="close-btn" data-close="modal-profile-photo">&times;</button>
+      </div>
+      
+      <div style="display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 20px;">
+        <!-- Avatar Preview Circle -->
+        <div id="profile-modal-avatar-preview" style="width: 84px; height: 84px; border-radius: 50%; background: #ffffff; color: #000; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: 800; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.4); border: 2px solid #ffffff;">
+          <span>👤</span>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+          <button type="button" id="btn-upload-custom-avatar" class="btn-primary" style="width: auto; padding: 8px 16px; font-size: 12px;">
+            <span>📷 Upload Photo</span>
+          </button>
+          <input type="file" id="profile-photo-file-input" accept="image/*" style="display: none;">
+          <button type="button" id="btn-remove-avatar" class="btn-ghost" style="padding: 8px 14px; font-size: 12px; border: 1px solid var(--border-subtle);">
+            <span>Default</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Preset Avatars -->
+      <div style="margin-bottom: 18px;">
+        <label style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 8px;">Or Choose Preset Avatar</label>
+        <div id="preset-avatars-grid" style="display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;"></div>
+      </div>
+
+      <!-- Dashboard Custom Theme Selector -->
+      <div style="margin-bottom: 18px;">
+        <label style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 8px;">🎨 Select Dashboard Theme</label>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+          <!-- Theme 1: Obsidian Glass -->
+          <div class="theme-card-option" data-theme-id="obsidian" style="cursor: pointer; padding: 12px 10px; border-radius: 14px; background: rgba(14, 14, 14, 0.9); border: 2px solid rgba(255, 255, 255, 0.2); text-align: center; transition: all 0.2s;">
+            <div style="width: 26px; height: 26px; border-radius: 50%; background: #030303; border: 2px solid #ffffff; margin: 0 auto 6px auto; box-shadow: 0 0 12px rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center; font-size: 12px;">🌌</div>
+            <div style="font-size: 12px; font-weight: 700; color: #ffffff;">Obsidian</div>
+            <div style="font-size: 10px; color: #a1a1aa; margin-top: 2px;">Default Glass</div>
+          </div>
+
+          <!-- Theme 2: Gold Horizon -->
+          <div class="theme-card-option" data-theme-id="gold" style="cursor: pointer; padding: 12px 10px; border-radius: 14px; background: rgba(22, 16, 8, 0.9); border: 2px solid rgba(251, 191, 36, 0.2); text-align: center; transition: all 0.2s;">
+            <div style="width: 26px; height: 26px; border-radius: 50%; background: #070503; border: 2px solid #fbbf24; margin: 0 auto 6px auto; box-shadow: 0 0 12px rgba(251, 191, 36, 0.5); display: flex; align-items: center; justify-content: center; font-size: 12px;">⚡</div>
+            <div style="font-size: 12px; font-weight: 700; color: #fbbf24;">Gold Horizon</div>
+            <div style="font-size: 10px; color: #fde68a; margin-top: 2px;">Cyber Laser</div>
+          </div>
+
+          <!-- Theme 3: Velvet Pink -->
+          <div class="theme-card-option" data-theme-id="lavender" style="cursor: pointer; padding: 12px 10px; border-radius: 14px; background: rgba(45, 20, 38, 0.9); border: 2px solid rgba(244, 114, 182, 0.2); text-align: center; transition: all 0.2s;">
+            <div style="width: 26px; height: 26px; border-radius: 50%; background: #140910; border: 2px solid #f472b6; margin: 0 auto 6px auto; box-shadow: 0 0 12px rgba(244, 114, 182, 0.5); display: flex; align-items: center; justify-content: center; font-size: 12px;">🌸</div>
+            <div style="font-size: 12px; font-weight: 700; color: #f472b6;">Velvet Pink</div>
+            <div style="font-size: 10px; color: #fbcfe8; margin-top: 2px;">Sakura Rose</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3D Interactive Mascot Selector -->
+      <div style="margin-bottom: 18px;">
+        <label style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 8px;">✨ Choose 3D Companion Mascot</label>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+          <button type="button" class="mascot-card-option" data-mascot-id="jigglypuff" aria-pressed="true" style="cursor: pointer; padding: 12px 10px; border-radius: 16px; background: rgba(45, 20, 38, 0.72); border: 2px solid rgba(244, 114, 182, 0.35); text-align: center; transition: all 0.25s; color: #fff; font-family: inherit;">
+            <div style="width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, #fde3f1, #e392bc); border: 2px solid #f472b6; margin: 0 auto 6px auto; box-shadow: 0 0 12px rgba(244, 114, 182, 0.45); display: flex; align-items: center; justify-content: center; font-size: 14px;">🎤</div>
+            <div style="font-size: 12px; font-weight: 700; color: #fbcfe8;">Jigglypuff</div>
+            <div style="font-size: 10px; color: var(--text-muted); margin-top: 2px;">Sings & Tracks Cursor</div>
+          </button>
+
+          <button type="button" class="mascot-card-option" data-mascot-id="haunter" aria-pressed="false" style="cursor: pointer; padding: 12px 10px; border-radius: 16px; background: rgba(20, 8, 32, 0.88); border: 2px solid rgba(168, 85, 247, 0.3); text-align: center; transition: all 0.25s; color: #fff; font-family: inherit;">
+            <div style="width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, #6d28d9, #1e0735); border: 2px solid #a855f7; margin: 0 auto 6px auto; box-shadow: 0 0 14px rgba(168, 85, 247, 0.65); display: flex; align-items: center; justify-content: center; font-size: 14px;">👻</div>
+            <div style="font-size: 12px; font-weight: 700; color: #d8b4fe;">Haunter (Horror)</div>
+            <div style="font-size: 10px; color: #c084fc; margin-top: 2px;">Dark Ghost Stalker</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- College Email Verification & Switcher Box -->
+      <div id="profile-college-email-box" style="margin-bottom: 16px; padding: 14px; background: rgba(0, 230, 118, 0.08); border: 1px solid rgba(0, 230, 118, 0.25); border-radius: var(--radius-md);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span style="font-size: 11px; font-weight: 700; color: #00e676; text-transform: uppercase; letter-spacing: 0.5px;">🎓 Verify College Email</span>
+          <span id="profile-current-email-badge" style="font-size: 10px; padding: 2px 6px; border-radius: 10px; background: rgba(255,255,255,0.1); color: #fff;">Account Email</span>
+        </div>
+        <div style="font-size: 12px; color: var(--text-main); line-height: 1.4; margin-bottom: 10px;">
+          Signed in with personal Gmail? Enter your official college address (<code>.edu.in</code>, <code>.edu</code>, or <code>.ac.in</code>) and click <strong>Send OTP</strong> to verify your account & activate your <strong>Verified Student Badge</strong>!
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <input type="email" id="input-switch-college-email" class="form-control" placeholder="e.g. student@college.edu.in" style="flex: 1; font-size: 12px; padding: 8px 12px;">
+          <button type="button" id="btn-switch-college-email" class="btn-primary" style="width: auto; padding: 8px 16px; font-size: 11px; white-space: nowrap; border-radius: var(--radius-pill);">
+            <span>🎓 Send OTP</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="profile-custom-handle-input">Your Chat Display Name / Handle</label>
+        <div style="display: flex; gap: 8px;">
+          <input type="text" id="profile-custom-handle-input" class="form-control" placeholder="e.g. ShadowApex or Ayush" maxlength="24" style="flex: 1;">
+          <button type="button" id="btn-profile-random-handle" class="btn-ghost" style="padding: 8px 14px; font-size: 12px; border: 1px solid var(--border-subtle); white-space: nowrap;">🎲 Random</button>
+        </div>
+      </div>
+
+      <!-- Admin Incognito Mode (Only for admin) -->
+      <div id="profile-admin-incognito-wrapper" style="display: none; margin-top: 14px; padding: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); border-radius: var(--radius-md);">
+        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 13px; font-weight: 700; color: #fff;">
+          <input type="checkbox" id="chk-profile-admin-incognito" style="width: 17px; height: 17px; accent-color: #fff; cursor: pointer;">
+          <span>🎭 Chat Anonymously (Hide ADMIN Badge)</span>
+        </label>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+        <button type="button" class="btn-ghost" data-close="modal-profile-photo">Cancel</button>
+        <button type="button" id="btn-save-profile-modal" class="btn-primary" style="width: auto; padding: 10px 24px;">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE GROUP POLL MODAL -->
+  <div id="modal-create-poll" class="modal-overlay">
+    <div class="modal-container" style="max-width: 480px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">📊</span>
+          <h3 class="modal-title">Create Group Poll</h3>
+        </div>
+        <button class="close-btn" data-close="modal-create-poll">&times;</button>
+      </div>
+      <form id="form-create-poll">
+        <div class="form-group">
+          <label for="poll-question-input">Poll Question</label>
+          <input type="text" id="poll-question-input" class="form-control" required placeholder="e.g. Which programming language should we build next?">
+        </div>
+
+        <div class="form-group">
+          <label>Poll Options (2 to 5 options)</label>
+          <div id="poll-options-inputs-list" style="display: flex; flex-direction: column; gap: 8px;">
+            <input type="text" class="form-control poll-opt-input" required placeholder="Option 1 (e.g. Python)">
+            <input type="text" class="form-control poll-opt-input" required placeholder="Option 2 (e.g. TypeScript)">
+          </div>
+          <button type="button" id="btn-add-poll-option" class="btn-ghost" style="width: 100%; margin-top: 8px; padding: 6px; font-size: 12px; border: 1px dashed var(--border-subtle);">
+            + Add Another Option
+          </button>
+        </div>
+
+        <button type="submit" class="btn-primary" style="margin-top: 14px;">🚀 Post Poll to Chat</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDIT CHAT MESSAGE MODAL -->
+  <div id="modal-edit-message" class="modal-overlay">
+    <div class="modal-container" style="max-width: 460px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">✏️</span>
+          <h3 class="modal-title">Edit Sent Message</h3>
+        </div>
+        <button class="close-btn" data-close="modal-edit-message">&times;</button>
+      </div>
+      <form id="form-edit-message">
+        <input type="hidden" id="edit-message-id">
+        <div class="form-group">
+          <label for="edit-message-text-input">Message Content</label>
+          <textarea id="edit-message-text-input" class="form-control" required style="min-height: 110px;"></textarea>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;">
+          <button type="button" class="btn-ghost" data-close="modal-edit-message">Cancel</button>
+          <button type="submit" class="btn-primary" style="width: auto; padding: 10px 22px;">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+    <!-- COLLEGE EMAIL 6-DIGIT OTP VERIFICATION MODAL -->
+  <div id="modal-college-otp" class="modal-overlay">
+    <div class="modal-container" style="max-width: 440px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">🎓</span>
+          <h3 class="modal-title">College Email OTP Verification</h3>
+        </div>
+        <button class="close-btn" data-close="modal-college-otp">&times;</button>
+      </div>
+
+      <div style="text-align: center; margin-bottom: 20px;">
+        <div style="font-size: 40px; margin-bottom: 8px;">📩</div>
+        <h4 style="font-size: 15px; font-weight: 700; color: #fff; margin-bottom: 4px;">Enter Verification OTP</h4>
+        <p style="font-size: 12px; color: var(--text-muted); line-height: 1.4;">
+          A 6-digit OTP code was sent to <strong id="otp-target-email-display" style="color: #00e676;">student@college.edu.in</strong>.<br>
+          <span style="display: inline-block; margin-top: 6px; padding: 6px 10px; background: rgba(255,193,7,0.12); border: 1px solid rgba(255,193,7,0.3); border-radius: 8px; color: #ffd54f; font-size: 11px;">
+            ⚠️ <strong>Check your Outlook "Junk Email" folder!</strong> University mail filters route automated emails to Junk.
+          </span>
+        </p>
+      </div>
+
+      <form id="form-verify-college-otp">
+        <div style="display: flex; justify-content: center; gap: 8px; margin-bottom: 20px;">
+          <input type="text" class="form-control otp-digit-input" maxlength="1" pattern="\d" required style="width: 44px; height: 50px; font-size: 22px; font-weight: 800; text-align: center; border-radius: 12px;">
+          <input type="text" class="form-control otp-digit-input" maxlength="1" pattern="\d" required style="width: 44px; height: 50px; font-size: 22px; font-weight: 800; text-align: center; border-radius: 12px;">
+          <input type="text" class="form-control otp-digit-input" maxlength="1" pattern="\d" required style="width: 44px; height: 50px; font-size: 22px; font-weight: 800; text-align: center; border-radius: 12px;">
+          <input type="text" class="form-control otp-digit-input" maxlength="1" pattern="\d" required style="width: 44px; height: 50px; font-size: 22px; font-weight: 800; text-align: center; border-radius: 12px;">
+          <input type="text" class="form-control otp-digit-input" maxlength="1" pattern="\d" required style="width: 44px; height: 50px; font-size: 22px; font-weight: 800; text-align: center; border-radius: 12px;">
+          <input type="text" class="form-control otp-digit-input" maxlength="1" pattern="\d" required style="width: 44px; height: 50px; font-size: 22px; font-weight: 800; text-align: center; border-radius: 12px;">
+        </div>
+
+        <div id="otp-error-msg" style="display: none; padding: 8px 12px; border-radius: 8px; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4); color: #f87171; font-size: 12px; margin-bottom: 14px; text-align: center;"></div>
+
+        <button type="submit" class="btn-primary" style="width: 100%; padding: 12px; border-radius: var(--radius-pill); font-size: 14px;">
+          <span>✅ Verify OTP & Unlock Student Badge</span>
+        </button>
+      </form>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; font-size: 11px;">
+        <button type="button" id="btn-resend-college-otp" class="btn-ghost" style="padding: 4px 10px; font-size: 11px;">🔄 Resend OTP</button>
+        <span style="color: var(--text-muted);">Or check Firebase Inbox Link</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- FRIEND REQUESTS & FRIENDS MANAGEMENT MODAL -->
+  <!-- FRIEND REQUESTS & DIRECT MESSAGING SYSTEM MODAL -->
+  <div id="modal-friend-requests" class="modal-overlay">
+    <div class="modal-container" style="max-width: 540px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">👥</span>
+          <h3 class="modal-title">Friends & Community Members</h3>
+        </div>
+        <button class="close-btn" data-close="modal-friend-requests">&times;</button>
+      </div>
+
+      <!-- Tabs: Discover Members vs Incoming Requests vs Confirmed Friends -->
+      <div style="display: flex; gap: 6px; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px; margin-bottom: 14px; flex-wrap: wrap;">
+        <button type="button" id="tab-friends-discover" class="btn-ghost" style="padding: 6px 14px; font-size: 12px; font-weight: 700; color: #fff; background: rgba(255,255,255,0.14); border-radius: 12px;">
+          <span>🌐 Discover Members</span>
+        </button>
+        <button type="button" id="tab-friends-pending" class="btn-ghost" style="padding: 6px 14px; font-size: 12px; font-weight: 600; color: var(--text-muted); border-radius: 12px;">
+          <span>📩 Requests</span>
+          <span id="tab-pending-count-badge" style="display: none; background: #ef4444; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 10px; margin-left: 4px;">0</span>
+        </button>
+        <button type="button" id="tab-friends-all" class="btn-ghost" style="padding: 6px 14px; font-size: 12px; font-weight: 600; color: var(--text-muted); border-radius: 12px;">
+          <span>👥 My Friends</span>
+        </button>
+      </div>
+
+      <!-- 1. Discover Registered Members View -->
+      <div id="view-friends-discover">
+        <div style="position: relative; margin-bottom: 12px;">
+          <input type="text" id="discover-users-filter-input" class="form-control" placeholder="🔍 Search members by name or handle..." style="padding-left: 36px;">
+          <span style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 14px; opacity: 0.6; pointer-events: none;">🔍</span>
+        </div>
+        <div id="discover-users-alert" style="display: none; font-size: 12px; padding: 6px 10px; border-radius: 6px; margin-bottom: 8px;"></div>
+        <div id="discover-users-list" style="max-height: 280px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;">
+          <p style="text-align: center; color: var(--text-muted); padding: 20px 0; font-size: 13px;">Loading community members...</p>
+        </div>
+      </div>
+
+      <!-- 2. Pending Requests View -->
+      <div id="view-friends-pending" style="display: none; max-height: 280px; overflow-y: auto;">
+        <div id="friends-pending-list"></div>
+      </div>
+
+      <!-- 3. Confirmed Friends View -->
+      <div id="view-friends-all" style="display: none; max-height: 280px; overflow-y: auto;">
+        <div id="friends-all-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIRECT FEEDBACK & BUG REPORT MODAL (For Announcements Channel & App Feedback) -->
+  <div id="modal-feedback-bug" class="modal-overlay">
+    <div class="modal-container" style="max-width: 500px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">💡</span>
+          <h3 class="modal-title">Feedback & Bug Report to Admin</h3>
+        </div>
+        <button class="close-btn" data-close="modal-feedback-bug">&times;</button>
+      </div>
+      <form id="form-feedback-bug">
+        <div class="form-group">
+          <label>Report Type</label>
+          <div style="display: flex; gap: 12px;">
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #fff; cursor: pointer;">
+              <input type="radio" name="feedback-type" value="suggestion" checked style="accent-color: #ffffff;">
+              <span>💡 Feature Suggestion</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #fff; cursor: pointer;">
+              <input type="radio" name="feedback-type" value="bug" style="accent-color: #ffffff;">
+              <span>🐞 Bug / Issue Report</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="feedback-title-input">Title / Summary</label>
+          <input type="text" id="feedback-title-input" class="form-control" required placeholder="e.g. Suggestion for Dark/Light mode or Bug in notes reader">
+        </div>
+
+        <div class="form-group">
+          <label for="feedback-desc-input">Detailed Description</label>
+          <textarea id="feedback-desc-input" class="form-control" required placeholder="Explain your idea or the exact steps to reproduce the bug..." style="min-height: 100px;"></textarea>
+        </div>
+
+        <button type="submit" class="btn-primary">✉️ Send Directly to Admin</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE 3D WEBGL POKEMON MASCOT (JIGGLYPUFF / HAUNTER) -->
+  <div id="jiggly-mascot-dock" class="jiggly-mascot-dock" role="region" aria-label="Interactive 3D Mascot">
+    <div id="jiggly-speech" class="jiggly-speech" aria-live="polite"></div>
+    <div id="jiggly-notes" class="jiggly-notes" aria-hidden="true"></div>
+
+    <div class="jiggly-controls">
+      <button type="button" id="mascot-switch-btn" class="jiggly-ctrl-btn" aria-label="Switch mascot to Haunter" title="Switch to Horror Haunter 👻">👻</button>
+      <button type="button" id="jiggly-pause-btn" class="jiggly-ctrl-btn" aria-label="Pause mascot animation" title="Pause / Resume Motion">⏸</button>
+      <button type="button" id="jiggly-hide-btn" class="jiggly-ctrl-btn" aria-label="Hide mascot" title="Hide Mascot (Double-click to reset position)">✕</button>
+    </div>
+
+    <div id="jiggly-stage" class="jiggly-stage" tabindex="0" role="button" aria-label="3D Pokemon mascot — tracks your mouse cursor. Click to interact or drag to move.">
+      <canvas id="jiggly-3d-canvas" class="jiggly-3d-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- RESTORE PILL WHEN MASCOT IS HIDDEN -->
+  <button type="button" id="jiggly-restore-btn" class="jiggly-restore-pill hidden" aria-label="Show Jigglypuff mascot" title="Show Jigglypuff ♪">🎵</button>
+
+  <!-- FLOATING AI CHATBOT BUTTON & WIDGET -->
+  <button id="ai-fab-btn" class="ai-fab-floating" aria-label="Open AI Companion" title="Chat with AI Companion">
+    <img id="ai-fab-img" src="assets/companion-batman.png" alt="AI Companion" class="ai-fab-logo-img">
+    <span class="ai-fab-pulse"></span>
+  </button>
+
+  <div id="ai-chat-widget" class="ai-widget-container">
+    <!-- Chat Header -->
+    <div class="ai-widget-header">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div class="ai-header-avatar">
+          <img id="ai-header-img" src="assets/companion-batman.png" alt="AI Companion Avatar" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+        </div>
+        <div>
+          <div style="font-size: 15px; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 6px;">
+            <span id="ai-persona-name">Batman AI Companion</span>
+            <span class="ai-online-dot" title="AI Online"></span>
+          </div>
+          <div id="ai-persona-subtitle" style="font-size: 11px; color: var(--text-muted);">Gotham's Guardian for Productivity</div>
+          <div style="font-size: 10px; color: #00e676; display: flex; align-items: center; gap: 4px; margin-top: 2px;">
+            <span>[PRIVACY] Local Key & PII Sanitized</span>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 6px;">
+        <button id="ai-key-btn" class="btn-ghost" style="padding: 4px 8px; font-size: 11px;" title="Set / Update API Key">🔑 Key</button>
+        <button id="ai-clear-btn" class="btn-ghost" style="padding: 4px 8px; font-size: 11px;" title="Clear Conversation">🧹 Clear</button>
+        <button id="ai-close-btn" class="btn-ghost" style="padding: 4px 8px; font-size: 14px;" title="Minimize Chat">✕</button>
+      </div>
+    </div>
+
+    <!-- Quick Action Chips -->
+    <div class="ai-quick-chips">
+      <button class="ai-chip" data-prompt="diary">📖 Reflect on Diary</button>
+      <button class="ai-chip" data-prompt="notes">📚 College Notes</button>
+      <button class="ai-chip" data-prompt="goals">🎯 Goal Milestones</button>
+      <button class="ai-chip" data-prompt="timetable">⚡ Daily Schedule</button>
+    </div>
+
+    <!-- Chat Messages Scroll Container -->
+    <div id="ai-chat-messages" class="ai-chat-messages-body"></div>
+
+    <!-- Chat Input Form -->
+    <form id="ai-chat-form" class="ai-chat-input-bar">
+      <input type="text" id="ai-chat-input" class="form-control" placeholder="Ask Apex AI anything or request study help..." autocomplete="off">
+      <button type="submit" class="btn-primary" style="width: auto; padding: 10px 18px; border-radius: var(--radius-md);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+      </button>
+    </form>
+  </div>
+
+  <!-- JS Modules -->
+  <script src="js/db.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/bg.js"></script>
+  <script src="js/diary.js"></script>
+  <script src="js/notes.js"></script>
+  <script src="js/social.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/worklog.js"></script>
+  <script src="js/timetable.js"></script>
+  <script src="js/goals.js"></script>
+  <script src="js/buylist.js"></script>
+  <script src="js/songs.js?v=20261205"></script>
+  <script src="js/streak.js"></script>
+  <script src="js/search.js"></script>
+  <!-- LINK CODING PROFILES MODAL -->
+  <div id="modal-link-profiles" class="modal-overlay">
+    <div class="modal-container" style="max-width: 480px;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 20px;">🏆</span>
+          <h3 class="modal-title">Link Coding & Developer Profiles</h3>
+        </div>
+        <button class="close-btn" data-close="modal-link-profiles">&times;</button>
+      </div>
+      <form id="form-link-profiles">
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.5;">
+          Paste your profile handles or links below. We'll automatically fetch your solved problem count and calculate your Apex Score!
+        </p>
+        
+        <div class="form-group">
+          <label for="input-leetcode-handle">🧩 LeetCode Profile Handle / Link</label>
+          <input type="text" id="input-leetcode-handle" class="form-control" placeholder="e.g. leetcode.com/u/your_name or your_name">
+        </div>
+
+        <div class="form-group">
+          <label for="input-github-handle">🐙 GitHub Username / Link</label>
+          <input type="text" id="input-github-handle" class="form-control" placeholder="e.g. github.com/your_username or your_username">
+        </div>
+
+        <div class="form-group">
+          <label for="input-hackerrank-handle">🎯 HackerRank Profile Handle / Link</label>
+          <input type="text" id="input-hackerrank-handle" class="form-control" placeholder="e.g. hackerrank.com/profile/your_handle or your_handle">
+        </div>
+
+        <div class="form-group">
+          <label for="input-tryhackme-handle">🛡️ TryHackMe Username / Link</label>
+          <input type="text" id="input-tryhackme-handle" class="form-control" placeholder="e.g. tryhackme.com/p/your_username or your_username">
+        </div>
+
+        <div class="form-group">
+          <label for="input-codechef-handle">👨‍🍳 CodeChef Handle / Link (Optional)</label>
+          <input type="text" id="input-codechef-handle" class="form-control" placeholder="e.g. codechef.com/users/your_handle">
+        </div>
+
+        <button type="submit" class="btn-primary" style="margin-top: 10px;">Sync & Save Profiles</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/competition.js"></script>
+  <script src="js/courses.js"></script>
+  <script src="js/library.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
+  <script src="js/mascot.js?v=20261208"></script>
+  <script src="js/app.js?v=20261208"></script>
+</body>
+</html>

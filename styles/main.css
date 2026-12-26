@@ -1700,7 +1700,7 @@ textarea.form-control {
   font-weight: 800 !important;
   cursor: pointer !important;
   box-shadow: 0 4px 25px rgba(0, 0, 0, 0.9), var(--glow-white) !important;
-  display: inline-flex !important;
+  display: none;
   align-items: center !important;
   gap: 8px !important;
   transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease !important;
@@ -1718,6 +1718,9 @@ textarea.form-control {
 /* Ensure note-reader-header has space on the right so controls are never pushed off screen */
 .note-reader-fullscreen .note-reader-header {
   padding-right: 180px !important;
+}
+.note-reader-fullscreen .floating-minimize-note {
+  display: inline-flex !important;
 }
 
 /* ── APEX SPACE CINEMATIC INTRO SPLASH OVERLAY ── */

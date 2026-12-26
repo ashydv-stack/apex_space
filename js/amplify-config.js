@@ -22,7 +22,7 @@
   window.ADMIN_EMAIL = window.ADMIN_EMAIL || '';
 
   const DEMO_STORAGE_KEYS = {
-    seeded: 'apex_demo_seeded_v1',
+    seeded: 'apex_demo_seeded',
     messages: 'apex_amplify_demo_messages_v1',
     rooms: 'apex_amplify_demo_rooms_v1',
     leaderboard: 'apex_amplify_demo_leaderboard_v1',
@@ -271,33 +271,95 @@
 
       try {
         await window.db.init();
-        const existingStreak = await window.db.getAll('streak');
 
-        if (existingStreak.length === 0) {
-          const today = new Date();
-          const toKey = (d) => d.toISOString().split('T')[0];
+        const toLocalDateKey = (daysAgo = 0) => {
+          const d = new Date();
+          d.setDate(d.getDate() - daysAgo);
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, '0');
+          const day = String(d.getDate()).padStart(2, '0');
+          return `${y}-${m}-${day}`;
+        };
 
-          // Seed a 12-day active consecutive streak ending today
-          for (let i = 0; i < 12; i++) {
-            const d = new Date(today);
-            d.setDate(today.getDate() - i);
-            const activities = i % 3 === 0
-              ? ['studied', 'diary', 'work']
-              : (i % 2 === 0 ? ['studied', 'diary'] : ['studied']);
-            await window.db.put('streak', { date: toKey(d), activities });
-          }
+        // 1. Seed Personal Diary on PAST dates only (yesterday, 2 days ago, 3 days ago)
+        // Never seed today's date so today's diary page starts completely blank.
+        const existingDiary = await window.db.getAll('diary');
+        if (existingDiary.length === 0) {
+          const sampleDiaryEntries = [
+            {
+              daysAgo: 1,
+              title: 'Graph BFS & System Design Prep',
+              content: `# Daily Study Log\n\n- Solved **3 LeetCode Mediums** on shortest-path BFS and topological sort.\n- Reviewed **AWS Amplify Gen 2** schema & S3 backup design.\n- Tomorrow: keep today's focus block distraction-free!`
+            },
+            {
+              daysAgo: 2,
+              title: 'Operating Systems & Memory Paging',
+              content: `## Key Takeaways\n\n- Compared **LRU** vs **Clock** page replacement algorithms.\n- Summarized virtual memory TLB hit-rate math in College Notes.\n- *Evening wind-down:* 30 mins lo-fi vinyl session.`
+            },
+            {
+              daysAgo: 3,
+              title: 'Weekly Goal Reset & Sprint Plan',
+              content: `### Priorities This Week\n\n- Finish **50 LeetCode Medium** milestone checkpoints.\n- Organize **Computer Science** and **Math** lecture notes.\n- Maintain a consistent daily study streak.`
+            }
+          ];
 
-          // Seed additional historical active days over the past 10 weeks
-          const historicalOffsets = [15, 16, 17, 19, 20, 22, 23, 25, 28, 30, 31, 35, 38, 42, 44, 48, 52, 56, 61, 67];
-          for (let idx = 0; idx < historicalOffsets.length; idx++) {
-            const d = new Date(today);
-            d.setDate(today.getDate() - historicalOffsets[idx]);
-            const activities = idx % 4 === 0 ? ['studied', 'diary', 'work'] : ['studied'];
-            await window.db.put('streak', { date: toKey(d), activities });
+          for (const item of sampleDiaryEntries) {
+            const dateKey = toLocalDateKey(item.daysAgo);
+            const pastDate = new Date();
+            pastDate.setDate(pastDate.getDate() - item.daysAgo);
+            await window.db.put('diary', {
+              date: dateKey,
+              title: item.title,
+              content: item.content,
+              updatedAt: pastDate.toISOString()
+            });
           }
         }
 
-        // Seed starter goals only if empty (powers Local Smart Mode AI responses)
+        // 2. Seed Study Streak heatmap reflecting the past 3 days (matching sample diary entries)
+        const existingStreak = await window.db.getAll('streak');
+        if (existingStreak.length === 0) {
+          for (const daysAgo of [1, 2, 3]) {
+            const d = new Date();
+            d.setDate(d.getDate() - daysAgo);
+            await window.db.put('streak', {
+              date: d.toISOString().split('T')[0],
+              activities: ['studied', 'diary']
+            });
+          }
+        }
+
+        // 3. Seed 2 brief College Notes if empty
+        const existingNotes = await window.db.getAll('notes');
+        if (existingNotes.length === 0) {
+          const sampleNotes = [
+            {
+              title: 'Algorithms — Graph Traversal Quick Sheet',
+              subject: 'Computer Science',
+              textContent: `# Graph Traversal Quick Sheet\n\n- **BFS (Queue):** Shortest path in unweighted graphs — O(V + E)\n- **DFS (Recursion/Stack):** Cycle detection, topological sort, connected components — O(V + E)\n- **Dijkstra (Min-Heap):** Non-negative weighted shortest path — O((V + E) log V)`
+            },
+            {
+              title: 'Linear Algebra — Eigenvalues & Matrices',
+              subject: 'Math',
+              textContent: `# Eigenvalues & Eigenvectors\n\n- Characteristic equation: det(A - λI) = 0\n- Trace(A) = sum of eigenvalues\n- Det(A) = product of eigenvalues`
+            }
+          ];
+
+          for (const note of sampleNotes) {
+            await window.db.put('notes', {
+              title: note.title,
+              subject: note.subject,
+              textContent: note.textContent,
+              fileBlob: null,
+              fileName: null,
+              fileType: 'text/plain',
+              sizeBytes: note.textContent.length,
+              createdAt: new Date().toISOString()
+            });
+          }
+        }
+
+        // 4. Seed starter goals only if empty (powers Local Smart Mode AI responses)
         const existingGoals = await window.db.getAll('goals');
         if (existingGoals.length === 0) {
           await window.db.put('goals', {
@@ -314,7 +376,7 @@
           });
         }
 
-        // Seed starter work log entries only if empty
+        // 5. Seed starter work log entries only if empty
         const existingWork = await window.db.getAll('worklog');
         if (existingWork.length === 0) {
           const todayStr = new Date().toISOString().split('T')[0];
@@ -341,6 +403,12 @@
         localStorage.setItem(DEMO_STORAGE_KEYS.seeded, 'true');
 
         // Refresh UI modules that may have rendered before seeding completed
+        if (window.diaryModule && typeof window.diaryModule.loadHistoryList === 'function') {
+          await window.diaryModule.loadHistoryList();
+        }
+        if (window.notesModule && typeof window.notesModule.renderNotesList === 'function') {
+          await window.notesModule.renderNotesList();
+        }
         if (window.streakModule && typeof window.streakModule.renderHeatmap === 'function') {
           await window.streakModule.renderHeatmap();
         }

@@ -82,9 +82,6 @@ flowchart TB
 
 ## Future Enhancements & Business Model
 
-
-## Future Enhancements & Business Model
-
 While **Apex Space** runs at **$0.00/month** in local-first Guest Mode today, the architecture is built to scale sustainably without putting a paywall in front of students:
 
 ### Technical Roadmap

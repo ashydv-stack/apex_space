@@ -76,6 +76,11 @@ flowchart TB
     UI <--> IDB & LS
     UI -.->|Optional Cloud Sync| Auth & API & S3
 
+```
+
+---
+
+## Future Enhancements & Business Model
 
 
 ## Future Enhancements & Business Model

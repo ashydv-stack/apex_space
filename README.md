@@ -75,3 +75,19 @@ flowchart TB
     User --> UI & Audio & AI
     UI <--> IDB & LS
     UI -.->|Optional Cloud Sync| Auth & API & S3
+
+
+
+## Future Enhancements & Business Model
+
+While **Apex Space** runs at **$0.00/month** in local-first Guest Mode today, the architecture is built to scale sustainably without putting a paywall in front of students:
+
+### Technical Roadmap
+- **Optional Cloud Sync (AWS Amplify Gen 2):** Wire up Amazon Cognito, AWS AppSync, and Amazon S3 so users can optionally sync their Diary, Study Streak, and Social Hub across devices.
+- **PWA / Offline-First Install:** Package Apex Space as an installable Progressive Web App for mobile and desktop.
+- **Real-Time Verified Stats:** Automated API integrations for live GitHub, LeetCode, HackerRank, and TryHackMe leaderboard updates.
+
+### Monetization & B2B Strategy
+- **Course Commissions (Affiliate Partnerships):** Curate structured learning tracks inside the **Courses** tab (cloud, DSA, backend, cybersecurity) using affiliate/partner links—generating commission revenue whenever students enroll in paid courses, keeping the core OS free.
+- **B2B Campus & Club Editions:** Partner with universities, departments, and student coding clubs to deploy managed private instances on AWS Amplify with campus-wide leaderboards, assignment/course hubs, and cohort streak tracking.
+- **Optional Sync Tier:** Keep local-first Guest Mode free forever, with an optional managed cloud-backup and hosted-AI tier for power users who prefer not to use Bring Your Own Key (BYOK).

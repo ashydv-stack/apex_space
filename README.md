@@ -1,95 +1,72 @@
-# Apex Space
+# ▲ Apex Space — Personal Intelligence & Productivity Sanctuary
 
-> A local-first, privacy-focused academic and productivity web OS built for students — deployed globally on **AWS Amplify Hosting**.
+> **A privacy-first, local-first Student Web OS hosted on AWS Amplify Hosting for $0.00/month.**  
+> Built for the **AWS Amplify your Ideas Competition** (*Daily Life Enhancement* category).
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-apex--space.amplify.app-black?style=for-the-badge)](https://apex-space.amplify.app)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](./LICENSE)
-[![AWS Amplify](https://img.shields.io/badge/Hosted_on-AWS_Amplify-FF9900?style=for-the-badge&logo=amazonaws&logoColor=white)](https://aws.amazon.com/amplify/)
-
-**Competition:** AWS Amplify your Ideas Competition  
-**Category:** Daily Life Enhancement (`#daily-life-enhancement`)  
-**Live App:** [https://apex-space.amplify.app](https://apex-space.amplify.app)
+[![Hosted on AWS Amplify](https://img.shields.io/badge/Hosted%20on-AWS%20Amplify-FF9900?style=flat-square&logo=awsamplify&logoColor=white)](https://apex-space.amplify.app)
+[![PWA Ready](https://img.shields.io/badge/PWA-Offline%20Ready-10b981?style=flat-square)](./manifest.json)
+[![Cost](https://img.shields.io/badge/Infra%20Cost-%240.00%2Fmonth-000000?style=flat-square)](#architecture--design-decisions)
 
 ---
 
-## Overview
+## 🎯 Why Apex Space?
 
-Most student productivity apps lock you behind a sign-up wall, slow down with heavy frameworks, and store personal journal entries and study logs on third-party servers. **Apex Space** flips that model around.
+Students juggle too many disconnected apps: one for daily journaling, another for class notes, a separate Pomodoro timer, a lo-fi browser tab, and spreadsheets for tracking goals and courses—most of them locked behind accounts, ads, or monthly subscriptions.
 
-Open the live URL and you are immediately inside **Guest Mode**—no account creation, no email verification, and no mandatory API keys. Everything persists locally in your browser using **IndexedDB** and `localStorage`, giving students an instant daily command center with full data ownership.
-
----
-
-## Key Features
-
-- **Personal Diary:** Date-keyed journal entries with Markdown support (`# Title`, `**bold**`, `*italic*`, lists, quotes) and live Preview mode, auto-saved locally.
-- **Study Streak Tracker:** Visual daily streak tracking and activity heatmap to keep study momentum visible.
-- **Academic & Productivity Hub:** Unified sidebar tabs for **College Notes**, **Courses**, **Library**, and **Work Log**.
-- **Social Hub:** Lightweight **General Lounge** running in Guest Demo Mode with local persistence and optional cloud sync when connected to an Amplify backend.
-- **Gamified Competition Hub:** Coding leaderboard aggregating stats across **GitHub**, **LeetCode**, **HackerRank**, and **TryHackMe**.
-- **Focus Audio:** Built-in **Web Audio API Vinyl Player** for distraction-free study sessions.
-- **Themed AI Companions:** Switch between **Obsidian**, **Gold Horizon**, and **Velvet Pink** themes—each paired with a companion that works out of the box in Local Smart Mode, with optional Bring Your Own Key (BYOK) Gemini support.
-- **One-Click Backup:** Export your local IndexedDB workspace anytime.
+**Apex Space** brings everything into one sleek, distraction-free **Student Web OS** that:
+- Launches instantly in **Guest Mode** with zero login walls.
+- Runs **100% locally** in the browser using **IndexedDB**, `localStorage`, and an offline-first **Service Worker (`sw.js`)**.
+- Keeps hosting costs at **$0.00/month** on **AWS Amplify Hosting (Free Tier)**.
 
 ---
 
-## Architecture & Tech Stack
+## ✨ Core Features
 
-| Layer | Technology |
-| :--- | :--- |
-| **Frontend** | Vanilla HTML5, CSS3, ES6+ JavaScript |
-| **Local Storage** | IndexedDB & `localStorage` (offline-capable) |
-| **Audio** | Native Web Audio API |
-| **Hosting & CI/CD** | AWS Amplify Hosting (Free Tier — `$0.00/month`) |
-| **Cloud Backend (Prepared)** | AWS Amplify Gen 2 definitions (`amplify/`) ready for optional Cognito, AppSync & S3 sync |
+### 1. Daily Productivity Loop
+- **Personal Diary (One Page Per Day):** Date-keyed Markdown journal with Editor/Preview toggle, word count, and automatic local persistence. Includes a one-time past-date demo seeding flag (`apex_demo_seeded`) so first-time visitors see realistic entries (`Graph BFS & System Design Prep`, `Operating Systems & Memory Paging`, `Weekly Goal Reset & Sprint Plan`) while today's page remains completely blank.
+- **Songs & Audio (Web Audio API Vinyl Player):** Built-in ambient audio player powered natively by the browser's Web Audio API—zero external iframes, zero ads, and completely offline-capable.
+- **Custom Pomodoro Focus Timer:** Embedded inside the Vinyl Player panel with `Focus 25m` / `Break 5m` presets, custom durations (1–180 minutes saved in `apex_pomodoro_prefs`), and automatic completion actions: plays a Web Audio triad chime, shows a toast notification, calls `streakModule.recordActivity()`, and refreshes the **Study Streak** heatmap immediately.
+- **Study Streak Heatmap:** Visual daily consistency tracker that updates automatically from Pomodoro sessions and study activity.
 
-### System Architecture
+### 2. Keyboard-First Web OS Craft
+- **`Ctrl+K` / `Cmd+K` Command Palette:** Fuzzy-search launcher with full keyboard navigation (`ArrowUp`/`ArrowDown`/`Enter`/`Escape`) to jump across tabs, switch themes (**Obsidian**, **Gold Horizon**, **Velvet Pink**), toggle the Vinyl Player or Pomodoro timer, and trigger Export/Import backups.
+- **Installable PWA & Offline Support:** Configured with `manifest.json` (standalone obsidian app shell) and `sw.js` (cache-first / network-fallback caching via `apex-space-shell-v2`). Installs directly on Chrome, Edge, and mobile devices and works with zero internet connection.
+- **True Data Ownership (Export & Import JSON Backup):** One-click IndexedDB + `localStorage` backup export and validated JSON restore with confirmation checks so users can move their entire workspace between devices without cloud lock-in.
+
+### 3. Academic & Social Workspace
+- **Courses & Skill Tracks:** Curated free and recommended engineering roadmaps with local bookmarking (`apex_bookmarked_courses`).
+- **Digital Library & Textbooks:** Open-access academic references with local bookmarking (`apex_bookmarked_books`) alongside a **Notes & Papers (Demo)** preview illustrating how peer-uploaded question papers are gated behind **College Email Verification**.
+- **College Notes, Work Log, Timetable, Goals, Social Hub & Competition Hub:** Clean, focused navigation designed around student life without unnecessary storefront clutter.
+
+---
+
+## 🏗️ System Architecture
 
 ```mermaid
-flowchart TB
-    User["User Browser\n(Guest Mode — No Login Required)"]
+flowchart TD
+    User[Student / Judge Browser] --> Amplify[AWS Amplify Hosting - Free Tier]
+    Amplify --> AppShell[Apex Space App Shell<br/>Vanilla HTML / CSS / JS]
 
-    subgraph Frontend["Apex Space Web OS (Vanilla HTML/CSS/JS)"]
-        UI["Diary • Study Streak • Notes\nSocial Hub • Competition Hub"]
-        Audio["Web Audio API\nVinyl Player"]
-        AI["Themed AI Companions\n(Local Smart Mode / Optional BYOK)"]
+    subgraph PWA ["Offline-First Layer"]
+        AppShell --> SW[Service Worker<br/>sw.js - apex-space-shell-v2]
+        AppShell --> Manifest[Web App Manifest<br/>manifest.json]
     end
 
-    subgraph Local["Local-First Persistence (Zero Cost)"]
-        IDB[("IndexedDB\nEntries, Notes, Backups")]
-        LS[("localStorage\nThemes, Streak, Lounge")]
+    subgraph LocalEngine ["Local-First Workspace ($0/month)"]
+        AppShell --> IDB[(IndexedDB<br/>Diary, Notes, Logs)]
+        AppShell --> LS[(localStorage<br/>Bookmarks, Prefs, apex_demo_seeded)]
+        AppShell --> Audio[Web Audio API<br/>Vinyl Player & Chime]
+        AppShell --> Cmd[Command Palette<br/>Ctrl+K / Cmd+K]
     end
 
-    subgraph AWS["AWS Cloud (Amplify Hosting — $0/mo)"]
-        GH["GitHub Repo\n(main branch)"] --> Build["AWS Amplify CI/CD\n(npm ci && npm run build)"]
-        Build --> CDN["Amplify Global Hosting\n(apex-space.amplify.app)"]
+    Audio --> Pomo[Custom Pomodoro Timer<br/>1–180 min]
+    Pomo -->|Session Complete| Streak[Study Streak Heatmap]
+    Streak --> IDB
+
+    IDB --> Backup[Export / Import JSON Backup]
+    LS --> Backup
+
+    subgraph Roadmap ["Phase 2 Roadmap (AWS Amplify Gen 2)"]
+        AppShell -.-> Cognito[Amazon Cognito<br/>College Email Verification]
+        Cognito -.-> AppSync[AWS AppSync & S3<br/>Peer Notes, Chat & Domain Filters]
     end
-
-    subgraph Future["Prepared Amplify Gen 2 Backend (Optional Sync)"]
-        Auth["Amazon Cognito\n(Auth)"]
-        API["AWS AppSync\n(GraphQL Data)"]
-        S3["Amazon S3\n(Storage)"]
-    end
-
-    CDN -->|Serves Static Bundle| User
-    User --> UI & Audio & AI
-    UI <--> IDB & LS
-    UI -.->|Optional Cloud Sync| Auth & API & S3
-
-```
-
----
-
-## Future Enhancements & Business Model
-
-While **Apex Space** runs at **$0.00/month** in local-first Guest Mode today, the architecture is built to scale sustainably without putting a paywall in front of students:
-
-### Technical Roadmap
-- **Optional Cloud Sync (AWS Amplify Gen 2):** Wire up Amazon Cognito, AWS AppSync, and Amazon S3 so users can optionally sync their Diary, Study Streak, and Social Hub across devices.
-- **PWA / Offline-First Install:** Package Apex Space as an installable Progressive Web App for mobile and desktop.
-- **Real-Time Verified Stats:** Automated API integrations for live GitHub, LeetCode, HackerRank, and TryHackMe leaderboard updates.
-
-### Monetization & B2B Strategy
-- **Course Commissions (Affiliate Partnerships):** Curate structured learning tracks inside the **Courses** tab (cloud, DSA, backend, cybersecurity) using affiliate/partner links—generating commission revenue whenever students enroll in paid courses, keeping the core OS free.
-- **B2B Campus & Club Editions:** Partner with universities, departments, and student coding clubs to deploy managed private instances on AWS Amplify with campus-wide leaderboards, assignment/course hubs, and cohort streak tracking.
-- **Optional Sync Tier:** Keep local-first Guest Mode free forever, with an optional managed cloud-backup and hosted-AI tier for power users who prefer not to use Bring Your Own Key (BYOK).

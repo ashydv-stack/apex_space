@@ -101,8 +101,8 @@ class SocialModule {
 
     if (this.chatInput) {
       this.chatInput.addEventListener('input', () => {
-        this.chatInput.style.height = '42px';
-        const h = Math.min(Math.max(this.chatInput.scrollHeight, 42), 140);
+        this.chatInput.style.height = '40px';
+        const h = Math.min(Math.max(this.chatInput.scrollHeight, 40), 100);
         this.chatInput.style.height = h + 'px';
       });
       this.chatInput.addEventListener('keydown', (e) => {
@@ -631,7 +631,7 @@ class SocialModule {
 
     if (this.chatInput) {
       this.chatInput.value = '';
-      this.chatInput.style.height = '42px';
+      this.chatInput.style.height = '40px';
     }
     this.clearAttachment();
 

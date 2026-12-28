@@ -2843,3 +2843,33 @@ input[type="range"] {
   font-weight: 700;
   border-radius: 8px;
 }
+
+/* ── Social Hub Composer & Notes Button Sizing Fixes ── */
+#form-chat-send {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 92px;
+}
+#chat-message-input {
+  height: 40px;
+  min-height: 40px;
+  max-height: 100px;
+  resize: none;
+  padding: 10px 14px;
+  line-height: 1.4;
+}
+#btn-chat-submit {
+  width: auto;
+  height: 40px;
+  padding: 0 18px;
+  flex-shrink: 0;
+}
+#hub-gate .btn-primary,
+#btn-hub-upload,
+#btn-open-note-modal {
+  width: auto;
+  padding: 9px 18px;
+  font-size: 12px;
+  line-height: 1.2;
+}

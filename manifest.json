@@ -1,0 +1,25 @@
+{
+  "name": "Apex Space",
+  "short_name": "Apex Space",
+  "description": "Privacy-first local diary, college notes library, work log, timetable, goals, vinyl music hub, and study streak dashboard.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#050507",
+  "background_color": "#050507",
+  "icons": [
+    {
+      "src": "assets/apex-logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/apex-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

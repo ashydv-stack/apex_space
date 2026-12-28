@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Apex — Personal Diary & Productivity Dashboard</title>
   <meta name="description" content="Privacy-first local diary, college notes library, work log, timetable, goals, buy list, music hub, and study streak dashboard.">
+  <meta name="theme-color" content="#050507">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="assets/apex-logo.png">
   
   <!-- CSS Stylesheets (cache-busted for static hosting) -->
   <link rel="stylesheet" href="styles/main.css?v=20261208">
@@ -151,6 +154,12 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
           <span>Export Backup</span>
         </button>
+
+        <button id="btn-import-backup" class="btn-ghost" style="margin-top: 6px;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+          <span>Import / Restore</span>
+        </button>
+        <input type="file" id="input-import-backup" accept=".json,application/json" style="display: none;">
       </div>
     </aside>
 
@@ -168,6 +177,11 @@
         </div>
 
         <div class="header-right">
+          <button type="button" id="btn-open-cmd-palette" class="cmd-palette-trigger" title="Open Command Palette (Ctrl+K / Cmd+K)">
+            <span>⌘K</span>
+            <span class="cmd-trigger-label">Commands</span>
+          </button>
+
           <div id="header-user-profile"></div>
 
           <div class="streak-badge-mini" title="Active Study Streak">
@@ -703,6 +717,25 @@
 
               <!-- Hidden Native Audio Element -->
               <audio id="main-audio-player" style="display: none;"></audio>
+
+              <!-- Compact Toggleable Pomodoro Focus Timer -->
+              <div class="pomodoro-dock">
+                <button type="button" id="btn-toggle-pomodoro" class="btn-ghost pomodoro-toggle-btn">
+                  <span>⏱️ Focus Timer (25:00)</span>
+                </button>
+                <div id="pomodoro-timer-panel" class="pomodoro-panel" style="display: none;">
+                  <div class="pomodoro-modes">
+                    <button type="button" id="pomodoro-mode-focus" class="pomodoro-mode-btn active">Focus 25m</button>
+                    <button type="button" id="pomodoro-mode-break" class="pomodoro-mode-btn">Break 5m</button>
+                  </div>
+                  <div id="pomodoro-display" class="pomodoro-display">25:00</div>
+                  <div id="pomodoro-status" class="pomodoro-status">Focus Session • Ready</div>
+                  <div class="pomodoro-actions">
+                    <button type="button" id="pomodoro-start-pause" class="btn-primary pomodoro-action-btn">▶ Start</button>
+                    <button type="button" id="pomodoro-reset" class="btn-ghost pomodoro-action-btn">↺ Reset</button>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <!-- Playlist Library View -->
@@ -1745,11 +1778,30 @@
     </div>
   </div>
 
+  <!-- COMMAND PALETTE MODAL (Ctrl+K / Cmd+K) -->
+  <div id="cmd-palette-overlay" class="cmd-palette-overlay" role="dialog" aria-modal="true" aria-label="Command Palette">
+    <div class="cmd-palette-modal">
+      <div class="cmd-palette-header">
+        <span class="cmd-palette-search-icon">⌘</span>
+        <input type="text" id="cmd-palette-input" class="cmd-palette-input" placeholder="Type a command or jump to a tab..." autocomplete="off">
+        <kbd class="cmd-palette-kbd">Esc</kbd>
+      </div>
+      <div id="cmd-palette-list" class="cmd-palette-list"></div>
+      <div class="cmd-palette-footer">
+        <span>↑↓ Navigate</span>
+        <span>↵ Run</span>
+        <span>Esc Close</span>
+      </div>
+    </div>
+  </div>
+
   <script src="js/competition.js"></script>
   <script src="js/courses.js"></script>
   <script src="js/library.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
   <script src="js/mascot.js?v=20261208"></script>
+  <script src="js/pomodoro.js"></script>
+  <script src="js/command-palette.js"></script>
   <script src="js/app.js?v=20261208"></script>
 </body>
 </html>

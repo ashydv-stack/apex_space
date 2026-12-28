@@ -2615,3 +2615,197 @@ input[type="range"] {
 
 
 
+
+/* ── Command Palette (Ctrl+K / Cmd+K) ── */
+.cmd-palette-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill, 999px);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+  color: var(--text-muted, #a1a1aa);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.cmd-palette-trigger:hover {
+  color: #ffffff;
+  border-color: var(--border-active, rgba(255, 255, 255, 0.35));
+  background: rgba(255, 255, 255, 0.12);
+}
+.cmd-palette-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100200;
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.cmd-palette-overlay.active {
+  display: flex;
+}
+.cmd-palette-modal {
+  width: min(560px, 92vw);
+  background: rgba(14, 14, 18, 0.96);
+  border: 1px solid var(--border-active, rgba(255, 255, 255, 0.22));
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+}
+.cmd-palette-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+}
+.cmd-palette-search-icon {
+  font-size: 15px;
+  color: var(--text-muted, #a1a1aa);
+}
+.cmd-palette-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-size: 14px;
+  font-family: inherit;
+}
+.cmd-palette-kbd {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--text-muted, #a1a1aa);
+}
+.cmd-palette-list {
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cmd-palette-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e4e4e7;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background 0.12s ease;
+}
+.cmd-palette-item.active,
+.cmd-palette-item:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+.cmd-item-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cmd-item-category {
+  font-size: 11px;
+  color: var(--text-muted, #a1a1aa);
+}
+.cmd-palette-empty {
+  padding: 24px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted, #a1a1aa);
+}
+.cmd-palette-footer {
+  display: flex;
+  gap: 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  font-size: 11px;
+  color: var(--text-muted, #a1a1aa);
+}
+
+/* ── Pomodoro Focus Timer (Vinyl Player Dock) ── */
+.pomodoro-dock {
+  width: 100%;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+}
+.pomodoro-toggle-btn {
+  width: 100%;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: var(--radius-pill, 999px);
+}
+.pomodoro-panel {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.12));
+  text-align: center;
+}
+.pomodoro-modes {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.pomodoro-mode-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+  background: transparent;
+  color: var(--text-muted, #a1a1aa);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pomodoro-mode-btn.active {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  border-color: var(--border-active, rgba(255, 255, 255, 0.35));
+}
+.pomodoro-display {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.pomodoro-status {
+  font-size: 11px;
+  color: var(--text-muted, #a1a1aa);
+  margin: 4px 0 12px 0;
+}
+.pomodoro-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.pomodoro-action-btn {
+  flex: 1;
+  width: auto;
+  padding: 8px 12px;
+  font-size: 12px;
+  border-radius: 10px;
+}

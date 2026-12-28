@@ -17,6 +17,8 @@ class AppRouter {
     this.motionText = document.getElementById('motion-btn-text');
 
     this.btnExport = document.getElementById('btn-export-backup');
+    this.btnImport = document.getElementById('btn-import-backup');
+    this.importFileInput = document.getElementById('input-import-backup');
     this.btnLock = document.getElementById('btn-lock-app');
 
     this.init();
@@ -64,9 +66,19 @@ class AppRouter {
       });
     }
 
-    // 5. Export Backup Listener
+    // 5. Export & Import Backup Listeners
     if (this.btnExport) {
       this.btnExport.addEventListener('click', () => this.exportBackup());
+    }
+    if (this.btnImport) {
+      this.btnImport.addEventListener('click', () => this.triggerImportBackup());
+    }
+    if (this.importFileInput) {
+      this.importFileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (file) this.importBackupFile(file);
+        e.target.value = '';
+      });
     }
 
     // 6. Lock App Listener
@@ -331,6 +343,94 @@ class AppRouter {
       alert('Failed to generate backup JSON.');
     }
   }
+  triggerImportBackup() {
+    if (this.importFileInput) {
+      this.importFileInput.value = '';
+      this.importFileInput.click();
+    }
+  }
+
+  async importBackupFile(file) {
+    try {
+      const text = await file.text();
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch (_) {
+        alert('Invalid backup file: could not parse JSON.');
+        return;
+      }
+
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        alert('Invalid backup file: expected a JSON object exported by Apex Space.');
+        return;
+      }
+
+      const validStores = ['diary', 'worklog', 'timetable', 'goals', 'buylist', 'streak', 'settings', 'notes'];
+      const foundStores = validStores.filter((s) => Array.isArray(parsed[s]));
+
+      if (foundStores.length === 0) {
+        alert('Invalid backup file: no recognized Apex Space data stores found.');
+        return;
+      }
+
+      const totalRecords = foundStores.reduce((sum, s) => sum + parsed[s].length, 0);
+      const confirmed = confirm(
+        `Restore backup from "${file.name}"?\n\nFound ${foundStores.length} store(s) (${totalRecords} records):\n${foundStores.join(', ')}\n\nExisting data in these stores will be replaced.`
+      );
+      if (!confirmed) return;
+
+      await window.db.init();
+      for (const storeName of foundStores) {
+        await window.db.clearStore(storeName);
+        for (const item of parsed[storeName]) {
+          if (item && typeof item === 'object') {
+            await window.db.put(storeName, item);
+          }
+        }
+      }
+
+      // Restore optional theme/localStorage keys if present
+      if (parsed.localStorage && typeof parsed.localStorage === 'object') {
+        for (const [k, v] of Object.entries(parsed.localStorage)) {
+          if (k.startsWith('apex_') && typeof v === 'string') {
+            localStorage.setItem(k, v);
+          }
+        }
+      }
+
+      // Refresh active UI modules
+      if (window.diaryModule) {
+        await window.diaryModule.loadEntryForDate?.(window.diaryModule.currentDate);
+        await window.diaryModule.loadHistoryList?.();
+      }
+      if (window.notesModule) await window.notesModule.renderNotesList?.();
+      if (window.worklogModule) await window.worklogModule.renderWorklogs?.();
+      if (window.timetableModule) await window.timetableModule.renderGrid?.();
+      if (window.goalsModule) await window.goalsModule.renderGoals?.();
+      if (window.buyListModule) await window.buyListModule.renderBuyList?.();
+      if (window.streakModule) await window.streakModule.renderHeatmap?.();
+
+      const msg = `Backup restored successfully (${totalRecords} records across ${foundStores.length} stores)!`;
+      if (window.socialModule && typeof window.socialModule.showToast === 'function') {
+        window.socialModule.showToast(msg, 'success');
+      } else {
+        alert(msg);
+      }
+    } catch (err) {
+      console.error('Failed to import backup:', err);
+      alert('Failed to restore backup. Your existing data was kept safe.');
+    }
+  }
+}
+
+// Register Offline-First Service Worker (PWA)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch((err) => {
+      console.warn('Service worker registration note:', err);
+    });
+  });
 }
 
 // Global App Instance

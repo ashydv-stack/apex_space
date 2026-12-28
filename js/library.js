@@ -10,14 +10,14 @@ const CLOUDINARY_UPLOAD_URL = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOU
 
 class LibraryModule {
   constructor() {
-    this.savedBooks = new Set();
+    this.savedBooks = this.loadBookmarks();
     this.books = [
-      { id: 'b1', title: 'Clean Code: A Handbook of Agile Software Craftsmanship', author: 'Robert C. Martin', category: 'Computer Science', price: 599, priceLabel: '₹599', isFreePdf: false, url: 'https://openlibrary.org/' },
-      { id: 'b2', title: 'Introduction to Algorithms (CLRS 4th Ed)', author: 'Cormen, Leiserson, Rivest', category: 'Algorithms', price: 899, priceLabel: '₹899', isFreePdf: false, url: 'https://openlibrary.org/' },
-      { id: 'b3', title: 'Operating System Concepts (Silberschatz)', author: 'Silberschatz, Galvin, Gagne', category: 'Computer Science', price: 0, priceLabel: 'FREE Open Access', isFreePdf: true, url: 'https://openlibrary.org/' },
-      { id: 'b4', title: 'Design Patterns: Elements of Reusable Object-Oriented Software', author: 'Gang of Four (GoF)', category: 'Software Design', price: 650, priceLabel: '₹650', isFreePdf: false, url: 'https://openlibrary.org/' },
-      { id: 'b5', title: 'Calculus & Analytical Geometry', author: 'George B. Thomas', category: 'Mathematics', price: 0, priceLabel: 'FREE Open Access', isFreePdf: true, url: 'https://openlibrary.org/' },
-      { id: 'b6', title: 'University Physics with Modern Physics', author: 'Sears & Zemansky', category: 'Physics', price: 0, priceLabel: 'FREE Open Access', isFreePdf: true, url: 'https://openlibrary.org/' }
+      { id: 'b1', title: 'Clean Code: A Handbook of Agile Software Craftsmanship', author: 'Robert C. Martin', category: 'Computer Science', badgeLabel: 'Reference', isFreePdf: false, url: 'https://openlibrary.org/' },
+      { id: 'b2', title: 'Introduction to Algorithms (CLRS 4th Ed)', author: 'Cormen, Leiserson, Rivest', category: 'Algorithms', badgeLabel: 'Reference', isFreePdf: false, url: 'https://openlibrary.org/' },
+      { id: 'b3', title: 'Operating System Concepts (Silberschatz)', author: 'Silberschatz, Galvin, Gagne', category: 'Computer Science', badgeLabel: 'Open Access', isFreePdf: true, url: 'https://openlibrary.org/' },
+      { id: 'b4', title: 'Design Patterns: Elements of Reusable Object-Oriented Software', author: 'Gang of Four (GoF)', category: 'Software Design', badgeLabel: 'Reference', isFreePdf: false, url: 'https://openlibrary.org/' },
+      { id: 'b5', title: 'Calculus & Analytical Geometry', author: 'George B. Thomas', category: 'Mathematics', badgeLabel: 'Open Access', isFreePdf: true, url: 'https://openlibrary.org/' },
+      { id: 'b6', title: 'University Physics with Modern Physics', author: 'Sears & Zemansky', category: 'Physics', badgeLabel: 'Open Access', isFreePdf: true, url: 'https://openlibrary.org/' }
     ];
 
     // Hub state
@@ -70,26 +70,36 @@ class LibraryModule {
   }
 
   // ─────────────────────────────────────────────
-  // TEXTBOOK SECTION (original)
+  // TEXTBOOK SECTION (peer-shared academic references)
   // ─────────────────────────────────────────────
-  async saveToBuyList(book) {
-    if (!window.db) return;
+  loadBookmarks() {
     try {
-      const itemObj = {
-        name: `📖 Book: ${book.title} (${book.author})`,
-        price: book.price,
-        saved: 0,
-        status: book.price === 0 ? 'bought' : 'saving',
-        createdAt: new Date().toISOString()
-      };
-      await window.db.put('buylist', itemObj);
-      this.savedBooks.add(book.id);
-      this.renderLibrary();
-      if (window.buyListModule) window.buyListModule.renderBuyList();
-      this.toast(`Added "${book.title}" to Buy List 🛒!`, 'success');
-    } catch (err) {
-      console.error('Error adding book to buy list:', err);
+      const raw = localStorage.getItem('apex_bookmarked_books');
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch (_) {
+      return new Set();
     }
+  }
+
+  saveBookmarks() {
+    try {
+      localStorage.setItem('apex_bookmarked_books', JSON.stringify([...this.savedBooks]));
+    } catch (_) {}
+  }
+
+  toggleBookmark(book) {
+    if (!book) return;
+    if (this.savedBooks.has(book.id)) {
+      this.savedBooks.delete(book.id);
+      this.saveBookmarks();
+      this.renderLibrary();
+      this.toast(`Removed bookmark for "${book.title}".`, 'info');
+      return;
+    }
+    this.savedBooks.add(book.id);
+    this.saveBookmarks();
+    this.renderLibrary();
+    this.toast(`Bookmarked "${book.title}" 🔖`, 'success');
   }
 
   renderLibrary() {
@@ -102,16 +112,16 @@ class LibraryModule {
           <div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
               <span style="font-size: 11px; padding: 4px 12px; border-radius: 20px; background: rgba(255,255,255,0.08); color: var(--text-muted); font-weight: 600;">${book.category}</span>
-              <span style="font-size: 12px; font-weight: 800; color: ${book.isFreePdf ? '#34d399' : '#ffffff'};">${book.priceLabel}</span>
+              <span style="font-size: 11px; font-weight: 700; color: ${book.isFreePdf ? '#34d399' : 'var(--text-muted)'};">${book.badgeLabel}</span>
             </div>
             <div style="font-size: 32px; margin-bottom: 8px; text-align: center;">📖</div>
             <h3 style="font-size: 14px; font-weight: 700; color: #ffffff; margin-bottom: 4px; line-height: 1.4; text-align: center;">${book.title}</h3>
             <p style="font-size: 12px; color: var(--text-muted); text-align: center; margin-bottom: 14px;">by ${book.author}</p>
           </div>
           <div style="display: flex; gap: 10px; margin-top: 12px;">
-            <a href="${book.url}" target="_blank" class="btn-ghost" style="flex: 1; text-align: center; text-decoration: none; padding: 10px 14px; font-size: 11px; font-weight: 600; border-radius: var(--radius-pill);">Open Book</a>
-            <button onclick="window.libraryModule.saveToBuyList(window.libraryModule.books.find(b => b.id === '${book.id}'))" class="${isSaved ? 'btn-ghost' : 'btn-primary'}" style="flex: 1; padding: 10px 14px; font-size: 11px; justify-content: center; border-radius: var(--radius-pill); ${isSaved ? 'color:#34d399; border-color:rgba(52,211,153,0.4);' : ''}">
-              ${isSaved ? '✅ Saved' : '🛒 Buy List'}
+            <a href="${book.url}" target="_blank" class="btn-ghost" style="flex: 1; text-align: center; text-decoration: none; padding: 10px 14px; font-size: 11px; font-weight: 600; border-radius: var(--radius-pill);">Open</a>
+            <button onclick="window.libraryModule.toggleBookmark(window.libraryModule.books.find(b => b.id === '${book.id}'))" class="${isSaved ? 'btn-ghost' : 'btn-primary'}" style="flex: 1; padding: 10px 14px; font-size: 11px; justify-content: center; border-radius: var(--radius-pill); ${isSaved ? 'color:#34d399; border-color:rgba(52,211,153,0.4);' : ''}">
+              ${isSaved ? '✅ Bookmarked' : '🔖 Bookmark'}
             </button>
           </div>
         </div>

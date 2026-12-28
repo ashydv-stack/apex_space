@@ -70,6 +70,7 @@ flowchart TD
         AppShell -.-> Cognito[Amazon Cognito<br/>College Email Verification]
         Cognito -.-> AppSync[AWS AppSync & S3<br/>Peer Notes, Chat & Domain Filters]
     end
+```
 ---
 
 ## 🗺️ Future Enhancements & Business Model

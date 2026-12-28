@@ -70,3 +70,13 @@ flowchart TD
         AppShell -.-> Cognito[Amazon Cognito<br/>College Email Verification]
         Cognito -.-> AppSync[AWS AppSync & S3<br/>Peer Notes, Chat & Domain Filters]
     end
+---
+
+## 🗺️ Future Enhancements & Business Model
+
+Apex Space is built to remain **$0.00/month** for core individual productivity while scaling cleanly into a sustainable campus platform via **AWS Amplify Gen 2**:
+
+- **Campus-Domain & Global Course Discovery (Amplify Gen 2):** Using **Amazon Cognito** email-domain verification, students will be able to filter the **Courses** tab to see which skill tracks and certifications peers within their own college domain are taking—or switch to a **Global View** comparing trending courses across all universities. This peer-validated discovery loop builds trust for students and drives organic affiliate course-commission revenue.
+- **Peer Notes & Question Paper Exchange:** Unlocking the **Notes & Papers** tab with Cognito + **Amazon S3** so verified seniors can upload past exam papers and notes accessible strictly to their campus domain.
+- **Real-Time Student Chat & Live Coding Leaderboards:** Wiring **Social Hub** and **Competition Hub** to live LeetCode/GitHub stats and authenticated campus channels.
+- **Managed B2B Campus Instances:** Offering colleges turnkey, private Amplify Gen 2 deployments with campus branding, analytics, and verified academic hubs.

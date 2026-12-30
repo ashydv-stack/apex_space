@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});for(const f of['index.html','manifest.json','sw.js'])fs.copyFileSync(f,'dist/'+f);for(const d of['js','styles','assets'])fs.cpSync(d,'dist/'+d,{recursive:true});const out=fs.existsSync('amplify_outputs.json')?'window.AMPLIFY_OUTPUTS = '+fs.readFileSync('amplify_outputs.json','utf8').trim()+';\\n':'';fs.writeFileSync('dist/js/outputs.js',out);\"",
+    "build": "node -e \"const fs=require('fs'),cp=require('child_process');fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});for(const f of['index.html','manifest.json','sw.js'])fs.copyFileSync(f,'dist/'+f);for(const d of['js','styles','assets'])fs.cpSync(d,'dist/'+d,{recursive:true});if(!fs.existsSync('amplify_outputs.json')&&process.env.AWS_BRANCH&&process.env.AWS_APP_ID){try{cp.execSync('npx ampx generate outputs --branch '+process.env.AWS_BRANCH+' --app-id '+process.env.AWS_APP_ID,{stdio:'inherit'});}catch(e){console.warn('[Apex] ampx generate outputs skipped:',e.message);}}const p=fs.existsSync('amplify_outputs.json')?'amplify_outputs.json':(fs.existsSync('../amplify_outputs.json')?'../amplify_outputs.json':null);const out=p?'window.AMPLIFY_OUTPUTS = '+fs.readFileSync(p,'utf8').trim()+';\\n':'window.AMPLIFY_OUTPUTS = undefined;\\n';fs.writeFileSync('dist/js/outputs.js',out);\"",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {

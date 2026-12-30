@@ -229,6 +229,7 @@
       this.outputs = window.AMPLIFY_OUTPUTS || null;
       this.isConfigured = Boolean(this.outputs && this.outputs.data && this.outputs.data.url);
       this.mode = this.isConfigured ? 'amplify' : 'guest-demo';
+      console.log('[Apex] Cloud Mode:', !!window.AMPLIFY_OUTPUTS);
       this.authListeners = new Set();
       this.messageListeners = new Set();
       this.demoSeedPromise = null;

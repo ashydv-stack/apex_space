@@ -258,6 +258,7 @@
         headers['Content-Type'] = 'application/json';
       }
       if (this.outputs?.publishableKey) {
+        headers.apikey = this.outputs.publishableKey;
         headers['x-publishable-key'] = this.outputs.publishableKey;
       }
       const session = this.getCurrentUser();
@@ -836,7 +837,7 @@
       }
       try {
         const headers = {};
-        if (this.outputs.publishableKey) headers['x-publishable-key'] = this.outputs.publishableKey;
+        if (this.outputs.publishableKey) { headers.apikey = this.outputs.publishableKey; headers['x-publishable-key'] = this.outputs.publishableKey; }
         const res = await fetch(`${this.outputs.backendUrl}/api/leetcode/stats?username=${encodeURIComponent(username)}`, { headers });
         if (!res.ok) {
           return { solvedCount: null, error: `LeetCode proxy returned HTTP ${res.status}. Cached stats kept.` };
@@ -967,7 +968,7 @@
           throw new Error('Forbidden: only admin users can delete other messages.');
         }
         const headers = { Authorization: `Bearer ${user.idToken}` };
-        if (this.outputs.publishableKey) headers['x-publishable-key'] = this.outputs.publishableKey;
+        if (this.outputs.publishableKey) { headers.apikey = this.outputs.publishableKey; headers['x-publishable-key'] = this.outputs.publishableKey; }
         const res = await fetch(`${this.outputs.backendUrl}/api/chat/messages/${encodeURIComponent(id)}`, {
           method: 'DELETE',
           headers
@@ -1272,7 +1273,7 @@
             'Content-Type': 'application/json',
             Authorization: `Bearer ${user.idToken}`
           };
-          if (this.outputs.publishableKey) headers['x-publishable-key'] = this.outputs.publishableKey;
+          if (this.outputs.publishableKey) { headers.apikey = this.outputs.publishableKey; headers['x-publishable-key'] = this.outputs.publishableKey; }
           await fetch(`${this.outputs.backendUrl}/api/leaderboard/sync`, {
             method: 'POST',
             headers,

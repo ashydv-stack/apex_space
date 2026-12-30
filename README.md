@@ -89,7 +89,7 @@ flowchart TB
 ```
 ---
     
-🛡️ Auth & Security Status (v18)
+### 3.🛡️ Auth & Security Status (v18)
 Dynamic Role Badge: js/auth.js renders ADMIN vs. GLOBAL USER strictly from profile.role in public.user_profiles—zero hardcoded email checks.
 
 Deduplicated Startup Calls: gen3Fetch() in js/amplify-config.js coalesces concurrent startup fetches so user_profiles, chat_messages (global and general_lounge), and leaderboard each fire once (200 OK).
@@ -107,7 +107,7 @@ node --check sw.js
 npm run build
 Serve the static folder with any HTTP server (e.g., npx serve .) and open the printed http://localhost:<port> URL.
 
-🗺️ Future Enhancements & Business Model
+### 4.🗺️ Future Enhancements & Business Model
 Apex Space is built to remain $0.00/month for core individual productivity while scaling cleanly into a sustainable campus platform via AWS Amplify Gen 2:
 
 Campus-Domain & Global Course Discovery (Amplify Gen 2): Using Amazon Cognito email-domain verification, students will be able to filter the Courses tab to see which skill tracks and certifications peers within their own college domain are taking—or switch to a Global View comparing trending courses across all universities.

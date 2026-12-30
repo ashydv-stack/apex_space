@@ -261,9 +261,9 @@
         headers['x-publishable-key'] = this.outputs.publishableKey;
       }
       const session = this.getCurrentUser();
-      const bearer = session?.idToken || this.outputs?.publishableKey;
-      if (bearer && !headers.Authorization) {
-        headers.Authorization = `Bearer ${bearer}`;
+      const realToken = session?.idToken || session?.accessToken || '';
+      if (realToken && !headers.Authorization) {
+        headers.Authorization = `Bearer ${realToken}`;
       }
       const res = await fetch(`${this.backendUrl}${path}`, {
         ...options,
@@ -516,6 +516,51 @@
         throw new Error('Please enter both your email and password.');
       }
 
+      if (this.mode === 'amplify-gen3') {
+        const res = await this.gen3Fetch('/api/auth/signin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail, password })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || data.message || `Sign in failed (HTTP ${res.status}).`);
+        }
+        const idToken = data.idToken || data.token || data.accessToken || data.session?.access_token || data.session?.idToken || '';
+        const accessToken = data.accessToken || data.session?.access_token || idToken;
+        if (!idToken && !accessToken) {
+          throw new Error('Authentication succeeded but no session token was returned by backend.');
+        }
+        const payload = idToken && idToken.split('.').length >= 2
+          ? safeJsonParse(atob((idToken.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/')), {})
+          : {};
+        const u = data.user || data.profile || {};
+        const role = String(u.role || data.role || payload.role || 'user').toLowerCase() === 'admin' ? 'admin' : 'user';
+        const emailVal = u.email || payload.email || cleanEmail;
+        const isEdu = this.isEduEmail(emailVal);
+        const collegeDomain = u.college_domain || u.collegeDomain || payload['custom:collegeDomain'] || (isEdu ? (emailVal.split('@')[1] || '').toLowerCase() : '');
+        const badge = role === 'admin' ? 'Admin' : (u.badge || data.badge || (isEdu ? 'Verified Campus' : 'Global User'));
+        const user = {
+          uid: u.id || u.uid || payload.sub || '',
+          email: emailVal,
+          displayName: u.display_name || u.displayName || payload.name || emailVal.split('@')[0],
+          photoURL: u.avatar_url || u.photoURL || '',
+          emailVerified: Boolean(u.email_verified ?? u.emailVerified ?? payload.email_verified ?? true),
+          role,
+          groups: Array.isArray(payload['cognito:groups']) ? payload['cognito:groups'] : (role === 'admin' ? ['ADMINS'] : []),
+          isAdmin: role === 'admin',
+          collegeDomain,
+          badge,
+          idToken,
+          accessToken,
+          provider: 'amplify-gen3'
+        };
+        safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, user);
+        console.log('[Apex] Auth mode:', { mode: this.mode, provider: user.provider, hasToken: Boolean(user.idToken || user.accessToken), uid: user.uid, role: user.role });
+        this.emitAuthState();
+        return user;
+      }
+
       if (this.isConfigured && this.outputs?.auth?.user_pool_client_id && this.outputs?.auth?.aws_region) {
         const endpoint = `https://cognito-idp.${this.outputs.auth.aws_region}.amazonaws.com/`;
         const res = await fetch(endpoint, {
@@ -562,7 +607,7 @@
         return user;
       }
 
-      // Guest / Demo local session (no backend required)
+      // Guest / Demo local session (only when no Amplify backend is configured)
       const isEdu = this.isEduEmail(cleanEmail);
       const collegeDomain = isEdu ? (cleanEmail.split('@')[1] || '').toLowerCase() : '';
       const user = {
@@ -579,6 +624,7 @@
         provider: 'local-demo'
       };
       safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, user);
+      console.log('[Apex] Auth mode:', { mode: this.mode, provider: user.provider, hasToken: false, uid: user.uid, role: user.role });
       this.emitAuthState();
       return user;
     }
@@ -588,6 +634,40 @@
       const displayName = String(name || '').trim() || cleanEmail.split('@')[0];
       if (!cleanEmail || !password || password.length < 6) {
         throw new Error('Please provide a valid email and a password of at least 6 characters.');
+      }
+
+      if (this.mode === 'amplify-gen3') {
+        const res = await this.gen3Fetch('/api/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail, password, name: displayName })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || data.message || `Sign up failed (HTTP ${res.status}).`);
+        }
+        const u = data.user || {};
+        const isEdu = this.isEduEmail(cleanEmail);
+        const user = {
+          uid: u.id || u.uid || '',
+          email: u.email || cleanEmail,
+          displayName: u.display_name || u.displayName || displayName,
+          emailVerified: Boolean(u.email_verified ?? data.confirmed ?? false),
+          role: String(u.role || 'user').toLowerCase() === 'admin' ? 'admin' : 'user',
+          groups: [],
+          isAdmin: false,
+          collegeDomain: u.college_domain || (isEdu ? (cleanEmail.split('@')[1] || '').toLowerCase() : ''),
+          badge: isEdu ? 'Verified Campus' : 'Global User',
+          idToken: data.idToken || data.token || data.accessToken || '',
+          accessToken: data.accessToken || data.token || '',
+          provider: 'amplify-gen3'
+        };
+        if (user.idToken) {
+          safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, user);
+          console.log('[Apex] Auth mode:', { mode: this.mode, provider: user.provider, hasToken: true, uid: user.uid, role: user.role });
+          this.emitAuthState();
+        }
+        return { user, needsConfirmation: Boolean(data.needsConfirmation ?? !user.idToken) };
       }
 
       if (this.isConfigured && this.outputs?.auth?.user_pool_client_id && this.outputs?.auth?.aws_region) {
@@ -658,6 +738,18 @@
       if (!cleanEmail || !cleanCode) {
         throw new Error('Email and verification code are required.');
       }
+      if (this.mode === 'amplify-gen3') {
+        const res = await this.gen3Fetch('/api/auth/confirm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail, code: cleanCode })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || data.message || 'Invalid verification code.');
+        }
+        return true;
+      }
       if (this.isConfigured && this.outputs?.auth?.user_pool_client_id && this.outputs?.auth?.aws_region) {
         const endpoint = `https://cognito-idp.${this.outputs.auth.aws_region}.amazonaws.com/`;
         const res = await fetch(endpoint, {
@@ -699,6 +791,8 @@
 
     async fetchBackendProfile(user) {
       if (!this.isGen3 || !this.outputs?.backendUrl || !user?.email) return user;
+      if (!user.idToken && !user.accessToken) return user;
+      if (String(user.uid || '').startsWith('demo_')) return user;
       const baseUrl = String(this.outputs.backendUrl).replace(/\/+$/, '');
       const params = new URLSearchParams();
       if (user.uid) params.set('id', user.uid);

@@ -263,11 +263,12 @@
       }
       const session = this.getCurrentUser();
       const realToken = session?.idToken || session?.accessToken || '';
-      if (realToken && !headers.Authorization) {
-        headers.Authorization = `Bearer ${realToken}`;
-      }
+      const isJwt = typeof realToken === 'string' && realToken.split('.').length === 3;
       if (realToken && !headers['x-amplifygen3-session']) {
         headers['x-amplifygen3-session'] = realToken;
+      }
+      if (isJwt && !headers.Authorization) {
+        headers.Authorization = `Bearer ${realToken}`;
       }
       const res = await fetch(`${this.backendUrl}${path}`, {
         ...options,

@@ -671,24 +671,40 @@
     }
 
     async fetchBackendProfile(user) {
-      if (!this.isGen3 || !this.outputs?.backendUrl || !user?.idToken) return user;
+      if (!this.isGen3 || !this.outputs?.backendUrl || !user?.email) return user;
+      const baseUrl = String(this.outputs.backendUrl).replace(/\/+$/, '');
+      const params = new URLSearchParams();
+      if (user.uid) params.set('id', user.uid);
+      if (user.email) params.set('email', String(user.email).trim().toLowerCase());
+      const url = `${baseUrl}/api/profile?${params.toString()}`;
+
       try {
-        const headers = { Authorization: `Bearer ${user.idToken}` };
+        const headers = { Accept: 'application/json' };
+        if (user.idToken) headers.Authorization = `Bearer ${user.idToken}`;
         if (this.outputs.publishableKey) headers['x-publishable-key'] = this.outputs.publishableKey;
-        const res = await fetch(`${this.outputs.backendUrl}/api/profile`, { headers });
-        if (!res.ok) return user;
-        const profile = await res.json();
-        const role = profile?.role === 'admin' ? 'admin' : (user.role || 'user');
+
+        const res = await fetch(url, { headers });
+        if (!res.ok) {
+          console.log('[Apex] Profile loaded:', { status: res.status, url, error: 'Non-OK response' });
+          return user;
+        }
+        const raw = await res.json();
+        const profile = Array.isArray(raw) ? raw[0] : (raw?.profile || raw?.data || raw);
+        console.log('[Apex] Profile loaded:', profile);
+
+        if (!profile || typeof profile !== 'object') return user;
+        const role = String(profile.role || user.role || 'user').toLowerCase() === 'admin' ? 'admin' : 'user';
         const updated = {
           ...user,
           role,
           isAdmin: role === 'admin',
-          badge: role === 'admin' ? 'Admin' : (profile?.badge || user.badge),
-          collegeDomain: profile?.college_domain || profile?.collegeDomain || user.collegeDomain
+          badge: role === 'admin' ? 'Admin' : (profile.badge || user.badge || 'Global User'),
+          collegeDomain: profile.college_domain || profile.collegeDomain || user.collegeDomain || ''
         };
         safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, updated);
         return updated;
-      } catch (_) {
+      } catch (err) {
+        console.log('[Apex] Profile loaded:', { url, error: err?.message || String(err) });
         return user;
       }
     }

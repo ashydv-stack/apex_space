@@ -825,36 +825,27 @@ class SocialModule {
     const picker = document.getElementById('chat-emoji-picker');
     if (!grid) return;
 
-    const stickers = [
-      'https://api.iconify.design/fluent-emoji:fire.svg',
-      'https://api.iconify.design/fluent-emoji:rocket.svg',
-      'https://api.iconify.design/fluent-emoji:sparkles.svg',
-      'https://api.iconify.design/fluent-emoji:smiling-face-with-sunglasses.svg',
-      'https://api.iconify.design/fluent-emoji:crown.svg',
-      'https://api.iconify.design/fluent-emoji:robot.svg',
-      'https://api.iconify.design/fluent-emoji:headphone.svg',
-      'https://api.iconify.design/fluent-emoji:party-popper.svg'
-    ];
+    const stickers = ['🔥', '🚀', '✨', '😎', '👑', '🤖', '🎧', '🎉'];
 
     grid.innerHTML = '';
-    stickers.forEach((url) => {
-      const img = document.createElement('img');
-      img.src = url;
-      img.style.cssText = 'width:56px;height:56px;object-fit:contain;cursor:pointer;padding:4px;border-radius:8px;background:rgba(255,255,255,0.06);';
-      img.addEventListener('click', async (e) => {
+    stickers.forEach((emoji) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = emoji;
+      btn.style.cssText = 'width:56px;height:56px;font-size:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:none;border-radius:8px;background:rgba(255,255,255,0.06);';
+      btn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const sender = this.getSenderIdentity();
         await window.apexAmplify?.createMessage({
           roomId: this.activeRoomId,
           senderId: sender.uid,
           senderName: sender.name,
-          text: '',
-          theme: document.documentElement.getAttribute('data-theme') || 'obsidian',
-          attachment: { name: 'Sticker', type: 'sticker', dataUrl: url }
+          text: emoji,
+          theme: document.documentElement.getAttribute('data-theme') || 'obsidian'
         });
         if (picker) picker.style.display = 'none';
       });
-      grid.appendChild(img);
+      grid.appendChild(btn);
     });
   }
 

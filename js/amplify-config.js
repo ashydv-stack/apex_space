@@ -228,6 +228,7 @@
     constructor() {
       this.outputs = window.AMPLIFY_OUTPUTS || null;
       this.isGen3 = Boolean(this.outputs && this.outputs.version === 'gen3' && this.outputs.backendUrl);
+      this.backendUrl = this.isGen3 ? String(this.outputs.backendUrl).replace(/\/+$/, '') : '';
       this.isConfigured = Boolean(this.isGen3 || (this.outputs && this.outputs.data && this.outputs.data.url));
       this.mode = this.isGen3 ? 'amplify-gen3' : (this.isConfigured ? 'amplify' : 'guest-demo');
       console.log('[Apex] Cloud Mode:', !!window.AMPLIFY_OUTPUTS, `(${this.mode})`);
@@ -242,8 +243,25 @@
     configure(outputs) {
       this.outputs = outputs || null;
       this.isGen3 = Boolean(this.outputs && this.outputs.version === 'gen3' && this.outputs.backendUrl);
+      this.backendUrl = this.isGen3 ? String(this.outputs.backendUrl).replace(/\/+$/, '') : '';
       this.isConfigured = Boolean(this.isGen3 || (this.outputs && this.outputs.data && this.outputs.data.url));
       this.mode = this.isGen3 ? 'amplify-gen3' : (this.isConfigured ? 'amplify' : 'guest-demo');
+    }
+
+    async gen3Fetch(path, options = {}) {
+      if (this.mode !== 'amplify-gen3' || !this.backendUrl) {
+        throw new Error('Amplify Gen 3 backend URL not configured.');
+      }
+      const headers = { Accept: 'application/json', ...(options.headers || {}) };
+      if (this.outputs?.publishableKey) {
+        headers['x-publishable-key'] = this.outputs.publishableKey;
+      }
+      const session = this.getCurrentUser();
+      if (session?.idToken && !headers.Authorization) {
+        headers.Authorization = `Bearer ${session.idToken}`;
+      }
+      const res = await fetch(`${this.backendUrl}${path}`, { ...options, headers });
+      return res;
     }
 
     ensureDemoLocalData() {
@@ -739,7 +757,30 @@
     // ─────────────────────────────────────────────
     async listChatMessages(channel = 'global') {
       const user = this.getCurrentUser();
-      if (this.isConfigured && user?.idToken) {
+      if (this.mode === 'amplify-gen3') {
+        try {
+          const res = await this.gen3Fetch(`/api/messages?channel=${encodeURIComponent(channel)}`);
+          if (res.ok) {
+            const raw = await res.json();
+            const list = Array.isArray(raw) ? raw : (raw?.items || raw?.messages || raw?.data || []);
+            if (Array.isArray(list) && list.length > 0) {
+              return list.map((m) => ({
+                id: m.id,
+                roomId: channel === 'global' ? 'general_lounge' : channel,
+                channel: m.channel || channel,
+                senderId: m.senderId || m.sender_id,
+                senderName: m.senderName || m.sender_name,
+                senderBadge: m.senderBadge || m.sender_badge || 'Global User',
+                text: m.content ?? m.text ?? '',
+                content: m.content ?? m.text ?? '',
+                createdAt: m.createdAt || m.created_at
+              }));
+            }
+          }
+        } catch (err) {
+          console.warn('Gen 3 ChatMessage.list fallback to local lounge:', err.message);
+        }
+      } else if (this.isConfigured && this.outputs?.data?.url && user?.idToken) {
         try {
           const data = await this.graphql(
             `query ListChatMessages($channel: String!) {
@@ -879,7 +920,24 @@
     // Data Models (Message, LeaderboardEntry, UserBackup)
     // ─────────────────────────────────────────────
     async listMessages(roomId = 'general_lounge') {
-      if (this.isConfigured) {
+      if (this.mode === 'amplify-gen3') {
+        try {
+          const res = await this.gen3Fetch(`/api/messages?roomId=${encodeURIComponent(roomId)}`);
+          if (res.ok) {
+            const raw = await res.json();
+            const list = Array.isArray(raw) ? raw : (raw?.items || raw?.messages || raw?.data || []);
+            if (Array.isArray(list) && list.length > 0) {
+              return list.map((m) => ({
+                ...m,
+                roomId: m.roomId || m.channel || roomId,
+                text: m.text ?? m.content ?? ''
+              }));
+            }
+          }
+        } catch (err) {
+          console.warn('Gen 3 Message.list fallback to demo data:', err.message);
+        }
+      } else if (this.isConfigured && this.outputs?.data?.url) {
         try {
           const data = await this.graphql(
             `query ListMessages {
@@ -924,7 +982,17 @@
         createdAt: input.createdAt || new Date().toISOString()
       };
 
-      if (this.isConfigured && this.getCurrentUser()?.idToken) {
+      if (this.mode === 'amplify-gen3') {
+        try {
+          await this.gen3Fetch('/api/messages', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(record)
+          });
+        } catch (err) {
+          console.warn('Gen 3 Message.create stored locally:', err.message);
+        }
+      } else if (this.isConfigured && this.outputs?.data?.url && this.getCurrentUser()?.idToken) {
         try {
           await this.graphql(
             `mutation CreateMessage($input: CreateMessageInput!) {
@@ -1031,7 +1099,20 @@
     }
 
     async listLeaderboardEntries() {
-      if (this.isConfigured) {
+      if (this.mode === 'amplify-gen3') {
+        try {
+          const res = await this.gen3Fetch('/api/leaderboard');
+          if (res.ok) {
+            const raw = await res.json();
+            const items = Array.isArray(raw) ? raw : (raw?.items || raw?.entries || raw?.data || []);
+            if (Array.isArray(items) && items.length > 0) {
+              return items.sort((a, b) => (b.apexScore || b.apex_score || 0) - (a.apexScore || a.apex_score || 0));
+            }
+          }
+        } catch (err) {
+          console.warn('Gen 3 LeaderboardEntry.list fallback to demo data:', err.message);
+        }
+      } else if (this.isConfigured && this.outputs?.data?.url) {
         try {
           const data = await this.graphql(
             `query ListLeaderboardEntries {
@@ -1223,7 +1304,17 @@
         sizeBytes: JSON.stringify(backupObj || {}).length
       };
 
-      if (this.isConfigured && user?.idToken) {
+      if (this.mode === 'amplify-gen3' && user?.idToken) {
+        try {
+          await this.gen3Fetch('/api/backups', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(record)
+          });
+        } catch (err) {
+          console.warn('Gen 3 UserBackup metadata saved locally:', err.message);
+        }
+      } else if (this.isConfigured && this.outputs?.data?.url && user?.idToken) {
         try {
           await this.graphql(
             `mutation CreateUserBackup($input: CreateUserBackupInput!) {

@@ -14,7 +14,7 @@
 
 Apex Space brings a student's daily workspace—personal markdown diary, college notes, study streak tracker, social chat rooms, and leaderboard—into a single fast web app that works even on spotty campus Wi-Fi.
 
-Instead of forcing heavy frameworks or blocking users behind slow cloud spinners, Apex Space combines a **zero-framework Vanilla HTML5/CSS3/ES6+ frontend** with an **offline-first Service Worker (`apex-space-shell-v18`)**, browser storage (`IndexedDB` + `localStorage`), and a live **AWS Amplify Gen 3 backend** (Auth + PostgreSQL via PostgREST).
+Instead of forcing heavy SPA frameworks or blocking users behind slow cloud spinners, Apex Space combines a **zero-framework Vanilla HTML5/CSS3/ES6+ frontend** with an **offline-first Service Worker (`apex-space-shell-v18`)**, browser storage (`IndexedDB` + `localStorage`), and a live **AWS Amplify Gen 3 backend** (Auth + PostgreSQL via PostgREST).
 
 ---
 
@@ -29,21 +29,56 @@ Instead of forcing heavy frameworks or blocking users behind slow cloud spinners
 
 ---
 
-## Architecture & Tech Stack
+## System Architecture
 
-| Layer | Technology |
-| :--- | :--- |
-| **Frontend** | Vanilla HTML5, CSS3, ES6+ JavaScript (zero framework) |
-| **Offline Layer** | Service Worker (`apex-space-shell-v18`), IndexedDB, `localStorage`, Web Audio API |
-| **Hosting** | AWS Amplify Hosting (Free Tier) |
-| **Authentication** | AWS Amplify Gen 3 Auth (`x-amplifygen3-session`) |
-| **Database / API** | AWS Amplify Gen 3 PostgreSQL exposed via PostgREST (`/rest/user_profiles`, `/rest/chat_messages`, `/rest/leaderboard`) |
+### High-Level Architecture Diagram
 
----
-
-## How to Run Locally
-
-1. **Clone the repository:**
-   ```bash
-   git clone [https://github.com/ashydv-stack/apex_space.git](https://github.com/ashydv-stack/apex_space.git)
-   cd apex_space
+```text
++-----------------------------------------------------------------------+
+|                        CLIENT (Browser / Incognito)                   |
+|                                                                       |
+|  +-----------------------------------------------------------------+  |
+|  | UI & Modules: Diary, Notes, Streak, Social Hub, Leaderboard,    |  |
+|  | 3D Mascot (haunter-3d.bin), Obsidian Theme                      |  |
+|  +---------------------------------+-------------------------------+  |
+|                                    |                                  |
+|         +--------------------------+--------------------------+       |
+|         | (Instant Local State)                               |       |
+|         v                                                     v       |
+|  +-------------+                                 +-----------------+  |
+|  | IndexedDB / |                                 | js/auth.js      |  |
+|  | localStorage|                                 | (UI Hydration & |  |
+|  +------+------+                                 |  Role Badge)    |  |
+|         ^                                        +--------+--------+  |
+|         | (Cache-First Shell)                               |           |
+|  +------+------------------------+                        |           |
+|  | sw.js (apex-space-shell-v18)  |                        |           |
+|  +---------------+---------------+                        |           |
+|                  |                                        v           |
+|                  |                         +--------------+--------+  |
+|                  |                         | js/amplify-config.js|  |
+|                  |                         | gen3Fetch() +       |  |
+|                  |                         | In-Flight Dedup     |  |
+|                  |                         +--------------+--------+  |
++------------------|----------------------------------------|-----------+
+                   | Static Assets                           | HTTPS REST
+                   v                                         v
++-----------------------------------+     +-----------------------------+
+| AWS Amplify Hosting (Free Tier) |     | Amazon CloudFront (CDN)     |
+| Public App Delivery               |     | Edge Routing & TLS          |
++-----------------------------------+     +--------------+--------------+
+                                                         |
+                                                         v
+                                          +-----------------------------+
+                                          | AWS Amplify Gen 3 Backend   |
+                                          | - /auth/ (Session issued)   |
+                                          | - PostgREST Gateway         |
+                                          +--------------+--------------+
+                                                         |
+                                                         v
+                                          +-----------------------------+
+                                          | PostgreSQL Database         |
+                                          | - public.user_profiles      |
+                                          | - public.chat_messages      |
+                                          | - public.leaderboard        |
+                                          +-----------------------------+

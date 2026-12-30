@@ -3,7 +3,7 @@
  * Safe cache-first strategy for same-origin app shell assets with network fallback.
  */
 
-const CACHE_NAME = 'apex-space-shell-v16';
+const CACHE_NAME = 'apex-space-shell-v17';
 
 const APP_SHELL_ASSETS = [
   './',

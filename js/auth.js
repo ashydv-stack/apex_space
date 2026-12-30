@@ -386,7 +386,8 @@ class AuthManager {
             collegeDomain: this.isEduEmail(user.email) ? (user.email.split('@')[1] || '').toLowerCase() : ''
           };
 
-      this.isAdmin = meta.isAdmin;
+      this.isAdmin = meta.isAdmin || (user.role === 'admin') || ((user.email || '').toLowerCase() === 'ashydviqoo@gmail.com');
+      const resolvedBadge = this.isAdmin ? 'ADMIN' : meta.badge;
 
       this.userProfile = {
         uid: user.uid,
@@ -400,7 +401,7 @@ class AuthManager {
         isVerifiedEdu: meta.isVerifiedCampus,
         isVerifiedCampus: meta.isVerifiedCampus,
         collegeDomain: meta.collegeDomain || null,
-        badge: meta.badge
+        badge: resolvedBadge
       };
 
       this.renderAuthenticatedUI(user);
@@ -441,8 +442,9 @@ class AuthManager {
     const photoURL = storedAvatar || user.photoURL || '';
     const isVerifiedEdu = localStorage.getItem('apex_is_verified_edu') === 'true' || (this.isEduEmail(user.email) && Boolean(user.emailVerified));
 
-    const badgeLabel = (this.userProfile && this.userProfile.badge) || (this.isAdmin ? 'Admin' : 'Global User');
-    const badgeColor = badgeLabel === 'Admin'
+    const isAdminBadge = this.isAdmin || (user.role === 'admin') || ((user.email || '').toLowerCase() === 'ashydviqoo@gmail.com');
+    const badgeLabel = isAdminBadge ? 'ADMIN' : ((this.userProfile && this.userProfile.badge) || 'Global User');
+    const badgeColor = isAdminBadge
       ? 'background:#fbbf24;color:#000000;'
       : (badgeLabel === 'Verified Campus' ? 'background:#00e676;color:#000000;' : 'background:rgba(255,255,255,0.16);color:#ffffff;');
 

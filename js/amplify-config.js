@@ -267,7 +267,7 @@
       }
       const res = await fetch(`${this.backendUrl}${path}`, {
         ...options,
-        credentials: 'include',
+        credentials: 'omit',
         headers
       });
       return res;

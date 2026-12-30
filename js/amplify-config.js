@@ -266,6 +266,9 @@
       if (realToken && !headers.Authorization) {
         headers.Authorization = `Bearer ${realToken}`;
       }
+      if (realToken && !headers['x-amplifygen3-session']) {
+        headers['x-amplifygen3-session'] = realToken;
+      }
       const res = await fetch(`${this.backendUrl}${path}`, {
         ...options,
         credentials: 'omit',
@@ -518,7 +521,7 @@
       }
 
       if (this.mode === 'amplify-gen3') {
-        const res = await this.gen3Fetch('/auth/signin', {
+        const res = await this.gen3Fetch('/auth/sign-in/email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: cleanEmail, password })
@@ -527,8 +530,9 @@
         if (!res.ok) {
           throw new Error(data.error || data.message || `Sign in failed (HTTP ${res.status}).`);
         }
-        const idToken = data.idToken || data.token || data.accessToken || data.session?.access_token || data.session?.idToken || '';
-        const accessToken = data.accessToken || data.session?.access_token || idToken;
+        const headerToken = res.headers.get('x-amplifygen3-set-session') || res.headers.get('set-auth-token') || '';
+        const idToken = data.token || data.idToken || data.accessToken || data.session?.token || data.session?.access_token || headerToken;
+        const accessToken = data.accessToken || data.token || headerToken || idToken;
         if (!idToken && !accessToken) {
           throw new Error('Authentication succeeded but no session token was returned by backend.');
         }
@@ -638,7 +642,7 @@
       }
 
       if (this.mode === 'amplify-gen3') {
-        const res = await this.gen3Fetch('/auth/signup', {
+        const res = await this.gen3Fetch('/auth/sign-up/email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: cleanEmail, password, name: displayName })
@@ -647,20 +651,22 @@
         if (!res.ok) {
           throw new Error(data.error || data.message || `Sign up failed (HTTP ${res.status}).`);
         }
+        const headerToken = res.headers.get('x-amplifygen3-set-session') || res.headers.get('set-auth-token') || '';
         const u = data.user || {};
         const isEdu = this.isEduEmail(cleanEmail);
+        const token = data.token || data.idToken || data.accessToken || headerToken || '';
         const user = {
           uid: u.id || u.uid || '',
           email: u.email || cleanEmail,
-          displayName: u.display_name || u.displayName || displayName,
-          emailVerified: Boolean(u.email_verified ?? data.confirmed ?? false),
+          displayName: u.display_name || u.displayName || u.name || displayName,
+          emailVerified: Boolean(u.email_verified ?? u.emailVerified ?? data.confirmed ?? false),
           role: String(u.role || 'user').toLowerCase() === 'admin' ? 'admin' : 'user',
           groups: [],
           isAdmin: false,
           collegeDomain: u.college_domain || (isEdu ? (cleanEmail.split('@')[1] || '').toLowerCase() : ''),
           badge: isEdu ? 'Verified Campus' : 'Global User',
-          idToken: data.idToken || data.token || data.accessToken || '',
-          accessToken: data.accessToken || data.token || '',
+          idToken: token,
+          accessToken: token,
           provider: 'amplify-gen3'
         };
         if (user.idToken) {
@@ -740,10 +746,8 @@
         throw new Error('Email and verification code are required.');
       }
       if (this.mode === 'amplify-gen3') {
-        const res = await this.gen3Fetch('/auth/confirm', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: cleanEmail, code: cleanCode })
+        const res = await this.gen3Fetch(`/auth/verify-email?token=${encodeURIComponent(cleanCode)}`, {
+          method: 'GET'
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {

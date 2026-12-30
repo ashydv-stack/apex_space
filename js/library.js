@@ -215,11 +215,14 @@ class LibraryModule {
   // HUB: Load domain-scoped uploads (Amplify / local demo)
   // ─────────────────────────────────────────────
   initHub() {
-    const domain = this.getVerifiedDomain();
+    const profile = window.authManager ? window.authManager.userProfile : null;
+    const isAdmin = Boolean(profile && profile.isAdmin);
+    const isVerifiedCampus = Boolean(profile && (profile.isVerifiedCampus || profile.badge === 'Verified Campus'));
+    const domain = (profile && profile.collegeDomain) || (isVerifiedCampus ? this.getVerifiedDomain() : null) || (isAdmin ? (this.getVerifiedDomain() || 'admin.campus') : null);
     const hubSection = document.getElementById('hub-section');
     const hubGate = document.getElementById('hub-gate');
 
-    if (!domain) {
+    if (!isAdmin && !isVerifiedCampus) {
       if (hubSection) hubSection.style.display = 'none';
       if (hubGate) hubGate.style.display = 'flex';
       return;
@@ -229,7 +232,7 @@ class LibraryModule {
     if (hubGate) hubGate.style.display = 'none';
 
     const badge = document.getElementById('hub-domain-badge');
-    if (badge) badge.textContent = `@${domain}`;
+    if (badge) badge.textContent = isAdmin && !isVerifiedCampus ? 'Admin Preview' : `@${domain}`;
 
     this.hubUploads = window.apexAmplify ? window.apexAmplify.listLibraryUploads(domain) : [];
     this.renderHubGrid();

@@ -538,7 +538,7 @@
                       📊
                     </button>
 
-                    <textarea id="chat-message-input" class="form-control" placeholder="Type a message... (Press Enter to send, Shift+Enter for new line)" rows="1" style="padding: 10px 14px; font-size: 13px; flex: 1; min-width: 140px; background: rgba(255,255,255,0.06); border: 1px solid var(--border-subtle); color: #fff; border-radius: var(--radius-md); resize: none; overflow-y: auto; min-height: 40px; max-height: 100px; line-height: 1.4; font-family: inherit; height: 40px; box-sizing: border-box;"></textarea>
+                    <textarea id="chat-message-input" class="form-control" maxlength="500" placeholder="Type a message... (Press Enter to send, Shift+Enter for new line)" rows="1" style="padding: 10px 14px; font-size: 13px; flex: 1; min-width: 140px; background: rgba(255,255,255,0.06); border: 1px solid var(--border-subtle); color: #fff; border-radius: var(--radius-md); resize: none; overflow-y: auto; min-height: 40px; max-height: 100px; line-height: 1.4; font-family: inherit; height: 40px; box-sizing: border-box;"></textarea>
                     
                     <button type="submit" id="btn-chat-submit" class="btn-primary" style="width: auto; height: 40px; padding: 0 18px; border-radius: var(--radius-md); flex-shrink: 0; font-weight: 600;">
                       <span>Send</span>
@@ -1726,6 +1726,7 @@
 
   <!-- JS Modules -->
   <script src="js/db.js"></script>
+  <script src="js/outputs.js"></script>
   <script src="js/amplify-config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/bg.js"></script>

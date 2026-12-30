@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});for(const f of['index.html','manifest.json','sw.js'])fs.copyFileSync(f,'dist/'+f);for(const d of['js','styles','assets'])fs.cpSync(d,'dist/'+d,{recursive:true});\"",
+    "build": "node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});for(const f of['index.html','manifest.json','sw.js'])fs.copyFileSync(f,'dist/'+f);for(const d of['js','styles','assets'])fs.cpSync(d,'dist/'+d,{recursive:true});const out=fs.existsSync('amplify_outputs.json')?'window.AMPLIFY_OUTPUTS = '+fs.readFileSync('amplify_outputs.json','utf8').trim()+';\\n':'';fs.writeFileSync('dist/js/outputs.js',out);\"",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {

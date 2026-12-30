@@ -283,7 +283,13 @@ class AuthManager {
 
           const result = await window.apexAmplify.signUp({ email, password, name });
           if (result && result.needsConfirmation) {
-            alert(`Account created! Please check ${email} for your AWS Cognito verification code before signing in.`);
+            const code = prompt(`Account created! Enter the verification code sent to ${email}:`);
+            if (code && code.trim()) {
+              await window.apexAmplify.confirmSignUp({ email, code: code.trim() });
+              alert(`✅ Email verified! You can now sign in with ${email}.`);
+            } else {
+              alert(`Account created! Check ${email} for your AWS Cognito verification code before signing in.`);
+            }
           }
           this.closeAuthModal();
         } catch (err) {
@@ -367,21 +373,20 @@ class AuthManager {
 
   handleAuthStateChanged(user) {
     this.currentUser = user;
-    const adminEmail = (window.ADMIN_EMAIL || '').toLowerCase();
 
     if (user) {
-      const emailLower = (user.email || '').toLowerCase();
-      this.isAdmin = Boolean(adminEmail) && emailLower === adminEmail;
-
       const storedAvatar = localStorage.getItem('apex_user_avatar');
       const activePhoto = storedAvatar || user.photoURL || '';
+      const meta = window.apexAmplify && typeof window.apexAmplify.getUserBadgeInfo === 'function'
+        ? window.apexAmplify.getUserBadgeInfo(user)
+        : {
+            badge: this.isEduEmail(user.email) && user.emailVerified ? 'Verified Campus' : 'Global User',
+            isAdmin: Array.isArray(user.groups) && user.groups.includes('ADMINS'),
+            isVerifiedCampus: this.isEduEmail(user.email) && Boolean(user.emailVerified),
+            collegeDomain: this.isEduEmail(user.email) ? (user.email.split('@')[1] || '').toLowerCase() : ''
+          };
 
-      const storedCollegeEmail = localStorage.getItem('apex_college_email');
-      const activeEmail = storedCollegeEmail || user.email;
-      const isEdu = this.isEduEmail(activeEmail);
-      const storedVerified = localStorage.getItem('apex_is_verified_edu') === 'true';
-      const isVerifiedEdu = storedVerified || (isEdu && Boolean(user.emailVerified));
-      const collegeDomain = isEdu ? (activeEmail.split('@')[1] || '').toLowerCase() : null;
+      this.isAdmin = meta.isAdmin;
 
       this.userProfile = {
         uid: user.uid,
@@ -390,11 +395,12 @@ class AuthManager {
         photoURL: activePhoto,
         role: this.isAdmin ? 'admin' : 'member',
         isAdmin: this.isAdmin,
-        isEduEmail: isEdu,
+        isEduEmail: this.isEduEmail(user.email),
         emailVerified: Boolean(user.emailVerified),
-        isVerifiedEdu,
-        collegeDomain,
-        badge: isVerifiedEdu ? '🎓 Verified Student' : (this.isAdmin ? '👑 Admin' : '👤 Member')
+        isVerifiedEdu: meta.isVerifiedCampus,
+        isVerifiedCampus: meta.isVerifiedCampus,
+        collegeDomain: meta.collegeDomain || null,
+        badge: meta.badge
       };
 
       this.renderAuthenticatedUI(user);
@@ -423,6 +429,11 @@ class AuthManager {
     const photoURL = storedAvatar || user.photoURL || '';
     const isVerifiedEdu = localStorage.getItem('apex_is_verified_edu') === 'true' || (this.isEduEmail(user.email) && Boolean(user.emailVerified));
 
+    const badgeLabel = (this.userProfile && this.userProfile.badge) || (this.isAdmin ? 'Admin' : 'Global User');
+    const badgeColor = badgeLabel === 'Admin'
+      ? 'background:#fbbf24;color:#000000;'
+      : (badgeLabel === 'Verified Campus' ? 'background:#00e676;color:#000000;' : 'background:rgba(255,255,255,0.16);color:#ffffff;');
+
     if (headerContainer) {
       headerContainer.innerHTML = `
         <div class="user-header-pill" style="display: flex; align-items: center; gap: 8px; padding: 4px 10px; background: rgba(255,255,255,0.06); border: 1px solid var(--border-subtle); border-radius: 20px; cursor: pointer;" title="Click to customize profile avatar & handle">
@@ -430,7 +441,7 @@ class AuthManager {
             ${photoURL ? `<img src="${photoURL}" style="width: 100%; height: 100%; object-fit: cover;">` : initial}
           </div>
           <span style="font-size: 13px; font-weight: 600; color: #fff; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${this.escapeHtml(displayName)}</span>
-          ${isVerifiedEdu ? '<span class="badge" style="font-size: 8px; padding: 2px 5px; background: #00e676; color: #000000; font-weight: 800;" title="Verified College Student">🎓 VERIFIED</span>' : (this.isAdmin ? '<span class="badge badge-project" style="font-size: 8px; padding: 2px 5px; background: #ffffff; color: #000000; font-weight: 800;">ADMIN</span>' : '')}
+          <span class="badge" style="font-size: 9px; padding: 2px 6px; border-radius: 10px; font-weight: 800; ${badgeColor}">${this.escapeHtml(badgeLabel)}</span>
           <button id="btn-header-signout" class="btn-ghost" style="padding: 3px 8px; font-size: 11px; border-radius: 12px; margin-left: 2px; line-height: 1; border: 1px solid rgba(255,255,255,0.25);" title="Sign Out">Sign out</button>
         </div>
       `;

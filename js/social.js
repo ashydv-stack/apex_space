@@ -191,8 +191,11 @@ class SocialModule {
   // ─────────────────────────────────────────────
   isAdminUser() {
     if (this.isAdmin) return true;
-    const adminEmail = (window.ADMIN_EMAIL || '').toLowerCase();
-    return Boolean(adminEmail && this.currentUser?.email && this.currentUser.email.toLowerCase() === adminEmail);
+    const user = this.currentUser || (window.apexAmplify ? window.apexAmplify.getCurrentUser() : null);
+    if (window.apexAmplify && typeof window.apexAmplify.getUserBadgeInfo === 'function') {
+      return window.apexAmplify.getUserBadgeInfo(user).isAdmin;
+    }
+    return Boolean(user && Array.isArray(user.groups) && user.groups.includes('ADMINS'));
   }
 
   initAnonymousIdentity() {
@@ -406,14 +409,40 @@ class SocialModule {
   async loadAndRenderMessages(roomId) {
     if (!this.chatMessagesContainer) return;
 
-    const messages = window.apexAmplify ? await window.apexAmplify.listMessages(roomId) : [];
+    const isGlobalLounge = (roomId || 'general_lounge') === 'general_lounge';
+    const user = this.currentUser || (window.apexAmplify ? window.apexAmplify.getCurrentUser() : null);
+
+    let messages = [];
+    if (isGlobalLounge && window.apexAmplify && typeof window.apexAmplify.listChatMessages === 'function') {
+      messages = await window.apexAmplify.listChatMessages('global');
+    } else if (window.apexAmplify) {
+      messages = await window.apexAmplify.listMessages(roomId);
+    }
+
     messages.sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());
     this._lastLoadedMessages = messages;
 
     this.chatMessagesContainer.innerHTML = '';
 
+    // Subtle non-blocking prompt in Guest Mode encouraging sign-in for live global chat
+    if (isGlobalLounge && !user) {
+      const promptBar = document.createElement('div');
+      promptBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;margin-bottom:12px;border-radius:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);font-size:11px;color:var(--text-muted);';
+      const msgSpan = document.createElement('span');
+      msgSpan.textContent = 'Guest Demo Lounge • Messages stay local. Sign in for live global chat.';
+      const signInBtn = document.createElement('button');
+      signInBtn.type = 'button';
+      signInBtn.className = 'btn-ghost';
+      signInBtn.textContent = 'Sign In';
+      signInBtn.style.cssText = 'padding:3px 10px;font-size:11px;border-radius:12px;white-space:nowrap;border:1px solid rgba(255,255,255,0.25);color:#fff;';
+      signInBtn.addEventListener('click', () => window.authManager?.openAuthModal?.());
+      promptBar.appendChild(msgSpan);
+      promptBar.appendChild(signInBtn);
+      this.chatMessagesContainer.appendChild(promptBar);
+    }
+
     if (messages.length === 0) {
-      this.chatMessagesContainer.innerHTML = `
+      this.chatMessagesContainer.innerHTML += `
         <div style="text-align:center;padding:40px 16px;color:var(--text-muted);">
           <div style="font-size:36px;margin-bottom:10px;">💬</div>
           <h4 style="font-size:15px;font-weight:600;color:#fff;">Start the conversation!</h4>
@@ -473,7 +502,7 @@ class SocialModule {
       bodyHtml = this.renderPollHtml(msg);
     } else {
       bodyHtml = `
-        ${msg.text ? `<div style="font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;">${this.escapeHtml(msg.text)}</div>` : ''}
+        ${msg.text || msg.content ? `<div class="chat-msg-text-safe" style="font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;"></div>` : ''}
         ${msg.attachment && msg.attachment.type === 'image' ? `<img src="${msg.attachment.dataUrl}" style="max-width:260px;border-radius:10px;margin-top:8px;display:block;" alt="${this.escapeHtml(msg.attachment.name || 'Image')}">` : ''}
         ${msg.attachment && msg.attachment.type === 'audio' ? `<audio controls src="${msg.attachment.dataUrl}" style="width:220px;height:32px;margin-top:8px;"></audio>` : ''}
         ${msg.attachment && msg.attachment.type === 'document' ? `<div style="margin-top:6px;font-size:12px;">📎 <a href="${msg.attachment.dataUrl}" download="${this.escapeHtml(msg.attachment.name || 'file')}" style="color:#fff;text-decoration:underline;">${this.escapeHtml(msg.attachment.name || 'Attachment')}</a></div>` : ''}
@@ -492,6 +521,11 @@ class SocialModule {
       </div>
     ` : '';
 
+    const senderBadge = msg.senderBadge || '';
+    const senderBadgeStyle = senderBadge === 'Admin'
+      ? 'background:#fbbf24;color:#000;'
+      : (senderBadge === 'Verified Campus' ? 'background:#00e676;color:#000;' : 'background:rgba(255,255,255,0.12);color:#e4e4e7;');
+
     div.innerHTML = `
       <div class="chat-msg-actions">
         <button type="button" class="chat-action-btn btn-trigger-react" title="React">😀+</button>
@@ -508,7 +542,7 @@ class SocialModule {
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;margin-left:2px;">
           <div class="chat-sender-avatar" style="width:22px;height:22px;min-width:22px;font-size:10px;">${senderInitial}</div>
           <span style="font-size:11px;font-weight:700;color:#fff;">${this.escapeHtml(msg.senderName || 'Guest')}</span>
-          <span style="font-size:9px;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,0.08);color:${themeInfo.color};">${themeInfo.label}</span>
+          ${senderBadge ? `<span style="font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px;${senderBadgeStyle}">${this.escapeHtml(senderBadge)}</span>` : `<span style="font-size:9px;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,0.08);color:${themeInfo.color};">${themeInfo.label}</span>`}
         </div>
       ` : ''}
 
@@ -522,6 +556,12 @@ class SocialModule {
       </div>
       ${reactionsHtml}
     `;
+
+    // Safe XSS-proof message content rendering via textContent (never innerHTML)
+    const safeTextEl = div.querySelector('.chat-msg-text-safe');
+    if (safeTextEl) {
+      safeTextEl.textContent = msg.content || msg.text || '';
+    }
 
     // Wire action handlers
     div.querySelector('.btn-trigger-react')?.addEventListener('click', (e) => {
@@ -558,7 +598,11 @@ class SocialModule {
 
     div.querySelector('.btn-delete-chat-msg')?.addEventListener('click', () => {
       if (!confirm('Delete this message?')) return;
-      window.apexAmplify?.deleteMessage(this.activeRoomId, msg.id);
+      if ((this.activeRoomId || 'general_lounge') === 'general_lounge' && window.apexAmplify?.deleteChatMessage) {
+        window.apexAmplify.deleteChatMessage(msg.id, this.activeRoomId);
+      } else {
+        window.apexAmplify?.deleteMessage(this.activeRoomId, msg.id);
+      }
     });
 
     div.querySelectorAll('.poll-option-btn').forEach((btn) => {
@@ -626,6 +670,20 @@ class SocialModule {
     const attachment = this.pendingAttachment;
     if (!text && !attachment) return;
 
+    // 500-character limit guardrail
+    if (text.length > 500) {
+      this.showToast('Messages are limited to 500 characters.', 'error');
+      return;
+    }
+
+    // Client-side rate limit: 1 message per 2 seconds
+    const now = Date.now();
+    if (this._lastMessageSentAt && (now - this._lastMessageSentAt) < 2000) {
+      this.showToast('Slow down! Please wait 2 seconds between messages.', 'info');
+      return;
+    }
+    this._lastMessageSentAt = now;
+
     const sender = this.getSenderIdentity();
     const theme = document.documentElement.getAttribute('data-theme') || 'obsidian';
 
@@ -635,19 +693,28 @@ class SocialModule {
     }
     this.clearAttachment();
 
-    const payload = {
-      roomId: this.activeRoomId || 'general_lounge',
-      senderId: sender.uid,
-      senderName: sender.name,
-      text,
-      theme,
-      attachment,
-      replyTo: this.replyingTo
-    };
+    const roomId = this.activeRoomId || 'general_lounge';
+    const replyTo = this.replyingTo;
     this.clearReply();
 
-    if (window.apexAmplify) {
-      await window.apexAmplify.createMessage(payload);
+    if (roomId === 'general_lounge' && window.apexAmplify?.createChatMessage) {
+      await window.apexAmplify.createChatMessage({
+        channel: 'global',
+        roomId,
+        content: text,
+        attachment,
+        replyTo
+      });
+    } else if (window.apexAmplify) {
+      await window.apexAmplify.createMessage({
+        roomId,
+        senderId: sender.uid,
+        senderName: sender.name,
+        text,
+        theme,
+        attachment,
+        replyTo
+      });
     }
     this.chatInput?.focus();
   }

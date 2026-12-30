@@ -505,13 +505,25 @@
           throw new Error(data.message || 'Invalid email or password.');
         }
         const idToken = data.AuthenticationResult?.IdToken || '';
-        const payload = idToken ? safeJsonParse(atob(idToken.split('.')[1] || ''), {}) : {};
+        const payload = idToken ? safeJsonParse(atob((idToken.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/')), {}) : {};
+        const groups = Array.isArray(payload['cognito:groups']) ? payload['cognito:groups'] : [];
+        const emailVal = payload.email || cleanEmail;
+        const isEdu = this.isEduEmail(emailVal);
+        const collegeDomain = payload['custom:collegeDomain'] || (isEdu ? (emailVal.split('@')[1] || '').toLowerCase() : '');
+        const isAdmin = groups.includes('ADMINS');
+        const badge = isAdmin
+          ? 'Admin'
+          : (payload['custom:badge'] || (isEdu && payload.email_verified ? 'Verified Campus' : 'Global User'));
         const user = {
           uid: payload.sub || `cognito_${Date.now()}`,
-          email: payload.email || cleanEmail,
-          displayName: payload.name || cleanEmail.split('@')[0],
+          email: emailVal,
+          displayName: payload.name || emailVal.split('@')[0],
           photoURL: '',
           emailVerified: Boolean(payload.email_verified),
+          groups,
+          isAdmin,
+          collegeDomain,
+          badge,
           idToken,
           provider: 'cognito'
         };
@@ -521,12 +533,19 @@
       }
 
       // Guest / Demo local session (no backend required)
+      const isEdu = this.isEduEmail(cleanEmail);
+      const collegeDomain = isEdu ? (cleanEmail.split('@')[1] || '').toLowerCase() : '';
+      const isDemoAdmin = cleanEmail === 'ashydviqoo@gmail.com';
       const user = {
         uid: `demo_${cleanEmail.replace(/[^a-z0-9]/g, '_').slice(0, 24)}`,
         email: cleanEmail,
         displayName: localStorage.getItem('apex_chat_handle') || cleanEmail.split('@')[0],
         photoURL: localStorage.getItem('apex_user_avatar') || '',
-        emailVerified: this.isEduEmail(cleanEmail),
+        emailVerified: isEdu,
+        groups: isDemoAdmin ? ['ADMINS'] : [],
+        isAdmin: isDemoAdmin,
+        collegeDomain,
+        badge: isDemoAdmin ? 'Admin' : (isEdu ? 'Verified Campus' : 'Global User'),
         provider: 'local-demo'
       };
       safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, user);
@@ -555,7 +574,9 @@
             Password: password,
             UserAttributes: [
               { Name: 'email', Value: cleanEmail },
-              { Name: 'name', Value: displayName }
+              { Name: 'name', Value: displayName },
+              { Name: 'custom:badge', Value: this.isEduEmail(cleanEmail) ? 'Verified Campus' : 'Global User' },
+              ...(this.isEduEmail(cleanEmail) ? [{ Name: 'custom:collegeDomain', Value: (cleanEmail.split('@')[1] || '').toLowerCase() }] : [])
             ]
           })
         });
@@ -569,18 +590,28 @@
             email: cleanEmail,
             displayName,
             emailVerified: false,
+            groups: [],
+            isAdmin: false,
+            collegeDomain: this.isEduEmail(cleanEmail) ? (cleanEmail.split('@')[1] || '').toLowerCase() : '',
+            badge: this.isEduEmail(cleanEmail) ? 'Verified Campus' : 'Global User',
             provider: 'cognito'
           },
           needsConfirmation: !data.UserConfirmed
         };
       }
 
+      const isEdu = this.isEduEmail(cleanEmail);
+      const isDemoAdmin = cleanEmail === 'ashydviqoo@gmail.com';
       const user = {
         uid: `demo_${cleanEmail.replace(/[^a-z0-9]/g, '_').slice(0, 24)}`,
         email: cleanEmail,
         displayName,
         photoURL: localStorage.getItem('apex_user_avatar') || '',
-        emailVerified: this.isEduEmail(cleanEmail),
+        emailVerified: isEdu,
+        groups: isDemoAdmin ? ['ADMINS'] : [],
+        isAdmin: isDemoAdmin,
+        collegeDomain: isEdu ? (cleanEmail.split('@')[1] || '').toLowerCase() : '',
+        badge: isDemoAdmin ? 'Admin' : (isEdu ? 'Verified Campus' : 'Global User'),
         provider: 'local-demo'
       };
       if (displayName) {
@@ -589,6 +620,153 @@
       safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, user);
       this.emitAuthState();
       return { user, needsConfirmation: false };
+    }
+
+    async confirmSignUp({ email, code }) {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const cleanCode = String(code || '').trim();
+      if (!cleanEmail || !cleanCode) {
+        throw new Error('Email and verification code are required.');
+      }
+      if (this.isConfigured && this.outputs?.auth?.user_pool_client_id && this.outputs?.auth?.aws_region) {
+        const endpoint = `https://cognito-idp.${this.outputs.auth.aws_region}.amazonaws.com/`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-amz-json-1.1',
+            'X-Amz-Target': 'AWSCognitoIdentityProviderService.ConfirmSignUp'
+          },
+          body: JSON.stringify({
+            ClientId: this.outputs.auth.user_pool_client_id,
+            Username: cleanEmail,
+            ConfirmationCode: cleanCode
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || data.__type) {
+          throw new Error(data.message || 'Invalid verification code.');
+        }
+        return true;
+      }
+      return true;
+    }
+
+    getUserBadgeInfo(user) {
+      if (!user) {
+        return { badge: 'Guest', isAdmin: false, isVerifiedCampus: false, collegeDomain: '' };
+      }
+      const groups = Array.isArray(user.groups) ? user.groups : [];
+      const isAdmin = Boolean(user.isAdmin || groups.includes('ADMINS'));
+      const isEdu = this.isEduEmail(user.email);
+      const collegeDomain = user.collegeDomain || (isEdu ? (user.email.split('@')[1] || '').toLowerCase() : '');
+      const isVerifiedCampus = Boolean(isEdu && user.emailVerified);
+      const badge = isAdmin
+        ? 'Admin'
+        : (user.badge === 'Verified Campus' || isVerifiedCampus ? 'Verified Campus' : 'Global User');
+      return { badge, isAdmin, isVerifiedCampus, collegeDomain };
+    }
+
+    // ─────────────────────────────────────────────
+    // Real-Time ChatMessage Helpers (AppSync + Guest Demo Fallback)
+    // ─────────────────────────────────────────────
+    async listChatMessages(channel = 'global') {
+      const user = this.getCurrentUser();
+      if (this.isConfigured && user?.idToken) {
+        try {
+          const data = await this.graphql(
+            `query ListChatMessages($channel: String!) {
+              listChatMessages(filter: { channel: { eq: $channel } }, limit: 100) {
+                items { id channel senderId senderName senderBadge content createdAt }
+              }
+            }`,
+            { channel },
+            'userPool'
+          );
+          const items = (data?.listChatMessages?.items || []).map((m) => ({
+            id: m.id,
+            roomId: channel === 'global' ? 'general_lounge' : channel,
+            channel: m.channel,
+            senderId: m.senderId,
+            senderName: m.senderName,
+            senderBadge: m.senderBadge || 'Global User',
+            text: m.content,
+            content: m.content,
+            createdAt: m.createdAt
+          }));
+          return items;
+        } catch (err) {
+          console.warn('AppSync ChatMessage.list fallback to local lounge:', err.message);
+        }
+      }
+      const roomId = channel === 'global' ? 'general_lounge' : channel;
+      return this.listMessages(roomId);
+    }
+
+    async createChatMessage({ channel = 'global', content = '', roomId = 'general_lounge', attachment = null, replyTo = null }) {
+      const cleanContent = String(content || '').slice(0, 500);
+      const user = this.getCurrentUser();
+      const meta = this.getUserBadgeInfo(user);
+      const senderId = user?.uid || localStorage.getItem('apex_anon_uid') || 'guest';
+      const senderName = localStorage.getItem('apex_chat_handle') || user?.displayName || 'Guest Explorer';
+      const createdAt = new Date().toISOString();
+
+      if (this.isConfigured && user?.idToken && !attachment && cleanContent) {
+        try {
+          const id = `cmsg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          await this.graphql(
+            `mutation CreateChatMessage($input: CreateChatMessageInput!) {
+              createChatMessage(input: $input) {
+                id channel senderId senderName senderBadge content createdAt
+              }
+            }`,
+            {
+              input: {
+                id,
+                channel,
+                senderId,
+                senderName,
+                senderBadge: meta.badge,
+                content: cleanContent,
+                createdAt
+              }
+            },
+            'userPool'
+          );
+          this.notifyMessageListeners(roomId);
+          return { id, channel, senderId, senderName, senderBadge: meta.badge, text: cleanContent, content: cleanContent, createdAt };
+        } catch (err) {
+          console.warn('AppSync ChatMessage.create fallback to local lounge:', err.message);
+        }
+      }
+
+      return this.createMessage({
+        roomId,
+        senderId,
+        senderName,
+        senderBadge: meta.badge,
+        text: cleanContent,
+        attachment,
+        replyTo,
+        createdAt
+      });
+    }
+
+    async deleteChatMessage(id, roomId = 'general_lounge') {
+      const user = this.getCurrentUser();
+      if (this.isConfigured && user?.idToken && this.getUserBadgeInfo(user).isAdmin) {
+        try {
+          await this.graphql(
+            `mutation DeleteChatMessage($input: DeleteChatMessageInput!) {
+              deleteChatMessage(input: $input) { id }
+            }`,
+            { input: { id } },
+            'userPool'
+          );
+        } catch (err) {
+          console.warn('AppSync ChatMessage.delete note:', err.message);
+        }
+      }
+      this.deleteMessage(roomId, id);
     }
 
     async updateProfile({ displayName, photoURL }) {

@@ -235,9 +235,74 @@
       this.authListeners = new Set();
       this.messageListeners = new Set();
       this.demoSeedPromise = null;
+      this._inFlightRequests = new Map();
 
       this.ensureDemoLocalData();
       this.demoSeedPromise = this.seedIndexedDBDemoData();
+    }
+
+    dedupeRequest(key, fn) {
+      if (this._inFlightRequests.has(key)) {
+        return this._inFlightRequests.get(key);
+      }
+      const p = Promise.resolve()
+        .then(fn)
+        .finally(() => {
+          this._inFlightRequests.delete(key);
+        });
+      this._inFlightRequests.set(key, p);
+      return p;
+    }
+
+    isThreePartJwt(token) {
+      return typeof token === 'string' && token.trim().split('.').length === 3 && token.trim().startsWith('eyJ');
+    }
+
+    extractJwt(data, headers) {
+      const candidates = [
+        data?.jwt,
+        data?.id_token,
+        data?.idToken,
+        data?.access_token,
+        data?.accessToken,
+        data?.token,
+        data?.session?.jwt,
+        data?.session?.id_token,
+        data?.session?.idToken,
+        data?.session?.access_token,
+        data?.session?.accessToken,
+        data?.session?.token,
+        headers?.get?.('set-auth-jwt'),
+        headers?.get?.('x-amplifygen3-jwt')
+      ];
+      for (const c of candidates) {
+        if (this.isThreePartJwt(c)) return c.trim();
+      }
+      return '';
+    }
+
+    async exchangeSessionForJwt(sessionToken) {
+      if (!this.isGen3 || !this.backendUrl || !sessionToken) return '';
+      return this.dedupeRequest(`jwt:${sessionToken.slice(0, 16)}`, async () => {
+        try {
+          const headers = { Accept: 'application/json', 'x-amplifygen3-session': sessionToken };
+          const publishableKey = this.outputs?.publishableKey || this.publishableKey;
+          if (publishableKey) {
+            headers.apikey = publishableKey;
+            headers['x-publishable-key'] = publishableKey;
+          }
+          const res = await fetch(`${this.backendUrl}/auth/token`, {
+            method: 'GET',
+            credentials: 'omit',
+            headers
+          });
+          if (!res.ok) return '';
+          const data = await res.json().catch(() => ({}));
+          return this.extractJwt(data, res.headers);
+        } catch (_) {
+          return '';
+        }
+      });
     }
 
     configure(outputs) {
@@ -265,14 +330,17 @@
       }
       // Always remove any non-JWT Authorization header supplied by callers
       const session = this.getCurrentUser();
-      const realToken = session?.idToken || session?.accessToken || '';
-      const isJwt = typeof realToken === 'string' && realToken.split('.').length === 3;
-      if (realToken && !headers['x-amplifygen3-session']) {
-        headers['x-amplifygen3-session'] = realToken;
+      const sessionToken = session?.sessionToken || (!this.isThreePartJwt(session?.accessToken) ? session?.accessToken : '') || '';
+      const jwtToken = this.isThreePartJwt(session?.idToken)
+        ? session.idToken
+        : (this.isThreePartJwt(session?.accessToken) ? session.accessToken : '');
+
+      if (sessionToken && !headers['x-amplifygen3-session']) {
+        headers['x-amplifygen3-session'] = sessionToken;
       }
-      if (isJwt) {
-        headers.Authorization = `Bearer ${realToken}`;
-      } else if (headers.Authorization && String(headers.Authorization).replace(/^Bearer\s+/i, '').split('.').length !== 3) {
+      if (jwtToken) {
+        headers.Authorization = `Bearer ${jwtToken}`;
+      } else if (headers.Authorization && !this.isThreePartJwt(String(headers.Authorization).replace(/^Bearer\s+/i, ''))) {
         delete headers.Authorization;
       }
       const res = await fetch(`${this.backendUrl}${path}`, {
@@ -536,21 +604,27 @@
         if (!res.ok) {
           throw new Error(data.error || data.message || `Sign in failed (HTTP ${res.status}).`);
         }
-        const headerToken = res.headers.get('x-amplifygen3-set-session') || res.headers.get('set-auth-token') || '';
-        const idToken = data.token || data.idToken || data.accessToken || data.session?.token || data.session?.access_token || headerToken;
-        const accessToken = data.accessToken || data.token || headerToken || idToken;
-        if (!idToken && !accessToken) {
+        const headerSession = res.headers.get('x-amplifygen3-set-session') || res.headers.get('set-auth-token') || '';
+        const sessionToken = headerSession || (!this.isThreePartJwt(data.token) ? (data.token || data.session?.token || '') : '');
+        let jwtToken = this.extractJwt(data, res.headers);
+        if (!jwtToken && sessionToken) {
+          jwtToken = await this.exchangeSessionForJwt(sessionToken);
+        }
+        if (!jwtToken && !sessionToken) {
           throw new Error('Authentication succeeded but no session token was returned by backend.');
         }
-        const payload = idToken && idToken.split('.').length >= 2
-          ? safeJsonParse(atob((idToken.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/')), {})
+        if (!jwtToken) {
+          console.warn('[Apex] No 3-segment JWT returned by /auth/. Response keys:', Object.keys(data || {}));
+        }
+        const payload = jwtToken
+          ? safeJsonParse(atob((jwtToken.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/')), {})
           : {};
         const u = data.user || data.profile || {};
         const role = String(u.role || data.role || payload.role || 'user').toLowerCase() === 'admin' ? 'admin' : 'user';
         const emailVal = u.email || payload.email || cleanEmail;
         const isEdu = this.isEduEmail(emailVal);
         const collegeDomain = u.college_domain || u.collegeDomain || payload['custom:collegeDomain'] || (isEdu ? (emailVal.split('@')[1] || '').toLowerCase() : '');
-        const badge = role === 'admin' ? 'Admin' : (u.badge || data.badge || (isEdu ? 'Verified Campus' : 'Global User'));
+        const badge = role === 'admin' ? 'ADMIN' : (u.badge || data.badge || (isEdu ? 'Verified Campus' : 'GLOBAL USER'));
         const user = {
           uid: u.id || u.uid || payload.sub || '',
           email: emailVal,
@@ -562,12 +636,13 @@
           isAdmin: role === 'admin',
           collegeDomain,
           badge,
-          idToken,
-          accessToken,
+          idToken: jwtToken,
+          accessToken: jwtToken,
+          sessionToken,
           provider: 'amplify-gen3'
         };
         safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, user);
-        console.log('[Apex] Auth mode:', { mode: this.mode, provider: user.provider, hasToken: Boolean(user.idToken || user.accessToken), uid: user.uid, role: user.role });
+        console.log('[Apex] Auth mode:', { mode: this.mode, provider: user.provider, hasJwt: this.isThreePartJwt(jwtToken), hasSession: Boolean(sessionToken), uid: user.uid, role: user.role });
         this.emitAuthState();
         return user;
       }
@@ -802,61 +877,49 @@
 
     async fetchBackendProfile(user) {
       if (!this.isGen3 || !this.outputs?.backendUrl || !user?.email) return user;
-      if (!user.idToken && !user.accessToken) return user;
+      if (!user.idToken && !user.accessToken && !user.sessionToken) return user;
       if (String(user.uid || '').startsWith('demo_')) return user;
-      const baseUrl = String(this.outputs.backendUrl).replace(/\/+$/, '');
-      const params = new URLSearchParams();
-      if (user.email) params.set('email', `eq.${String(user.email).trim().toLowerCase()}`);
-      else if (user.uid) params.set('id', `eq.${user.uid}`);
-      const url = `${baseUrl}/rest/user_profiles?${params.toString()}`;
 
-      try {
-        const res = await this.gen3Fetch(`/rest/user_profiles?${params.toString()}`);
-        if (!res.ok) {
-          if (res.status === 401 || res.status === 404 || res.status === 403) {
-            return this._applyLocalProfileFallback(user);
+      const emailKey = String(user.email).trim().toLowerCase();
+      return this.dedupeRequest(`profile:${emailKey}`, async () => {
+        if (!this.isThreePartJwt(user.idToken) && user.sessionToken) {
+          const refreshedJwt = await this.exchangeSessionForJwt(user.sessionToken);
+          if (refreshedJwt) {
+            user = { ...user, idToken: refreshedJwt, accessToken: refreshedJwt };
+            safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, user);
           }
-          const errBody = await res.json().catch(() => null);
-          if (errBody?.code === '42501') {
-            return this._applyLocalProfileFallback(user);
+        }
+
+        const params = new URLSearchParams();
+        if (user.email) params.set('email', `eq.${emailKey}`);
+        else if (user.uid) params.set('id', `eq.${user.uid}`);
+
+        try {
+          const res = await this.gen3Fetch(`/rest/user_profiles?${params.toString()}`);
+          if (!res.ok) {
+            return user;
           }
-          return this._applyLocalProfileFallback(user);
-        }
-        const raw = await res.json();
-        const profile = Array.isArray(raw) ? raw[0] : (raw?.profile || raw?.data || raw);
-        console.log('[Apex] Profile loaded:', profile);
+          const raw = await res.json();
+          const profile = Array.isArray(raw) ? raw[0] : (raw?.profile || raw?.data || raw);
+          console.log('[Apex] Profile loaded:', profile);
 
-        if (!profile || typeof profile !== 'object') {
-          return this._applyLocalProfileFallback(user);
+          if (!profile || typeof profile !== 'object') {
+            return user;
+          }
+          const role = String(profile.role || 'user').toLowerCase() === 'admin' ? 'admin' : 'user';
+          const updated = {
+            ...user,
+            role,
+            isAdmin: role === 'admin',
+            badge: role === 'admin' ? 'ADMIN' : (profile.badge || user.badge || 'GLOBAL USER'),
+            collegeDomain: profile.college_domain || profile.collegeDomain || user.collegeDomain || ''
+          };
+          safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, updated);
+          return updated;
+        } catch (_) {
+          return user;
         }
-        const role = String(profile.role || user.role || 'user').toLowerCase() === 'admin' ? 'admin' : 'user';
-        const updated = {
-          ...user,
-          role,
-          isAdmin: role === 'admin',
-          badge: role === 'admin' ? 'Admin' : (profile.badge || user.badge || 'Global User'),
-          collegeDomain: profile.college_domain || profile.collegeDomain || user.collegeDomain || ''
-        };
-        safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, updated);
-        return updated;
-      } catch (_) {
-        return this._applyLocalProfileFallback(user);
-      }
-    }
-
-    _applyLocalProfileFallback(user) {
-      if (!user) return user;
-      if (String(user.email || '').trim().toLowerCase() === 'ashydviqoo@gmail.com') {
-        const updated = {
-          ...user,
-          role: 'admin',
-          isAdmin: true,
-          badge: 'Admin'
-        };
-        safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, updated);
-        return updated;
-      }
-      return user;
+      });
     }
 
     async fetchLeetCodeStats(username) {
@@ -886,59 +949,57 @@
     // Real-Time ChatMessage Helpers (AppSync + Guest Demo Fallback)
     // ─────────────────────────────────────────────
     async listChatMessages(channel = 'global') {
-      const user = this.getCurrentUser();
-      if (this.mode === 'amplify-gen3') {
-        try {
-          const res = await this.gen3Fetch(`/rest/chat_messages?channel=eq.${encodeURIComponent(channel)}`);
-          if (res.ok) {
-            const raw = await res.json();
-            const list = Array.isArray(raw) ? raw : (raw?.items || raw?.messages || raw?.data || []);
-            if (Array.isArray(list) && list.length > 0) {
-              return list.map((m) => ({
-                id: m.id,
-                roomId: channel === 'global' ? 'general_lounge' : channel,
-                channel: m.channel || channel,
-                senderId: m.senderId || m.sender_id,
-                senderName: m.senderName || m.sender_name,
-                senderBadge: m.senderBadge || m.sender_badge || 'Global User',
-                text: m.content ?? m.text ?? '',
-                content: m.content ?? m.text ?? '',
-                createdAt: m.createdAt || m.created_at
-              }));
-            }
-          }
-        } catch (err) {
-          console.warn('Gen 3 ChatMessage.list fallback to local lounge:', err.message);
-        }
-      } else if (this.isConfigured && this.outputs?.data?.url && user?.idToken) {
-        try {
-          const data = await this.graphql(
-            `query ListChatMessages($channel: String!) {
-              listChatMessages(filter: { channel: { eq: $channel } }, limit: 100) {
-                items { id channel senderId senderName senderBadge content createdAt }
+      return this.dedupeRequest(`chat_messages:${channel}`, async () => {
+        const user = this.getCurrentUser();
+        if (this.mode === 'amplify-gen3') {
+          try {
+            const res = await this.gen3Fetch(`/rest/chat_messages?channel=eq.${encodeURIComponent(channel)}`);
+            if (res.ok) {
+              const raw = await res.json();
+              const list = Array.isArray(raw) ? raw : (raw?.items || raw?.messages || raw?.data || []);
+              if (Array.isArray(list) && list.length > 0) {
+                return list.map((m) => ({
+                  id: m.id,
+                  roomId: channel === 'global' ? 'general_lounge' : channel,
+                  channel: m.channel || channel,
+                  senderId: m.senderId || m.sender_id,
+                  senderName: m.senderName || m.sender_name,
+                  senderBadge: m.senderBadge || m.sender_badge || 'GLOBAL USER',
+                  text: m.content ?? m.text ?? '',
+                  content: m.content ?? m.text ?? '',
+                  createdAt: m.createdAt || m.created_at
+                }));
               }
-            }`,
-            { channel },
-            'userPool'
-          );
-          const items = (data?.listChatMessages?.items || []).map((m) => ({
-            id: m.id,
-            roomId: channel === 'global' ? 'general_lounge' : channel,
-            channel: m.channel,
-            senderId: m.senderId,
-            senderName: m.senderName,
-            senderBadge: m.senderBadge || 'Global User',
-            text: m.content,
-            content: m.content,
-            createdAt: m.createdAt
-          }));
-          return items;
-        } catch (err) {
-          console.warn('AppSync ChatMessage.list fallback to local lounge:', err.message);
+            }
+          } catch (_) {}
+        } else if (this.isConfigured && this.outputs?.data?.url && user?.idToken) {
+          try {
+            const data = await this.graphql(
+              `query ListChatMessages($channel: String!) {
+                listChatMessages(filter: { channel: { eq: $channel } }, limit: 100) {
+                  items { id channel senderId senderName senderBadge content createdAt }
+                }
+              }`,
+              { channel },
+              'userPool'
+            );
+            const items = (data?.listChatMessages?.items || []).map((m) => ({
+              id: m.id,
+              roomId: channel === 'global' ? 'general_lounge' : channel,
+              channel: m.channel,
+              senderId: m.senderId,
+              senderName: m.senderName,
+              senderBadge: m.senderBadge || 'GLOBAL USER',
+              text: m.content,
+              content: m.content,
+              createdAt: m.createdAt
+            }));
+            return items;
+          } catch (_) {}
         }
-      }
-      const roomId = channel === 'global' ? 'general_lounge' : channel;
-      return this.listMessages(roomId);
+        const roomId = channel === 'global' ? 'general_lounge' : channel;
+        return this.listMessages(roomId);
+      });
     }
 
     async createChatMessage({ channel = 'global', content = '', roomId = 'general_lounge', attachment = null, replyTo = null }) {
@@ -1049,48 +1110,46 @@
     // Data Models (Message, LeaderboardEntry, UserBackup)
     // ─────────────────────────────────────────────
     async listMessages(roomId = 'general_lounge') {
-      if (this.mode === 'amplify-gen3') {
-        try {
-          const res = await this.gen3Fetch(`/rest/chat_messages?channel=eq.${encodeURIComponent(roomId)}`);
-          if (res.ok) {
-            const raw = await res.json();
-            const list = Array.isArray(raw) ? raw : (raw?.items || raw?.messages || raw?.data || []);
-            if (Array.isArray(list) && list.length > 0) {
-              return list.map((m) => ({
-                ...m,
-                roomId: m.roomId || m.channel || roomId,
-                text: m.text ?? m.content ?? ''
-              }));
-            }
-          }
-        } catch (err) {
-          console.warn('Gen 3 Message.list fallback to demo data:', err.message);
-        }
-      } else if (this.isConfigured && this.outputs?.data?.url) {
-        try {
-          const data = await this.graphql(
-            `query ListMessages {
-              listMessages {
-                items { id senderName text theme createdAt }
+      return this.dedupeRequest(`messages:${roomId}`, async () => {
+        if (this.mode === 'amplify-gen3') {
+          try {
+            const res = await this.gen3Fetch(`/rest/chat_messages?channel=eq.${encodeURIComponent(roomId)}`);
+            if (res.ok) {
+              const raw = await res.json();
+              const list = Array.isArray(raw) ? raw : (raw?.items || raw?.messages || raw?.data || []);
+              if (Array.isArray(list) && list.length > 0) {
+                return list.map((m) => ({
+                  ...m,
+                  roomId: m.roomId || m.channel || roomId,
+                  text: m.text ?? m.content ?? ''
+                }));
               }
-            }`,
-            {},
-            'identityPool'
-          );
-          const items = (data?.listMessages?.items || []).map((m) => ({
-            ...m,
-            roomId: m.roomId || 'general_lounge'
-          }));
-          if (items.length > 0) {
-            return items.filter((m) => !roomId || m.roomId === roomId);
-          }
-        } catch (err) {
-          console.warn('Amplify Message.list fallback to demo data:', err.message);
+            }
+          } catch (_) {}
+        } else if (this.isConfigured && this.outputs?.data?.url) {
+          try {
+            const data = await this.graphql(
+              `query ListMessages {
+                listMessages {
+                  items { id senderName text theme createdAt }
+                }
+              }`,
+              {},
+              'identityPool'
+            );
+            const items = (data?.listMessages?.items || []).map((m) => ({
+              ...m,
+              roomId: m.roomId || 'general_lounge'
+            }));
+            if (items.length > 0) {
+              return items.filter((m) => !roomId || m.roomId === roomId);
+            }
+          } catch (_) {}
         }
-      }
 
-      const all = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.messages), getDefaultDemoMessages());
-      return all.filter((m) => (m.roomId || 'general_lounge') === roomId);
+        const all = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.messages), getDefaultDemoMessages());
+        return all.filter((m) => (m.roomId || 'general_lounge') === roomId);
+      });
     }
 
     async createMessage(input) {
@@ -1228,50 +1287,48 @@
     }
 
     async listLeaderboardEntries() {
-      if (this.mode === 'amplify-gen3') {
-        try {
-          const res = await this.gen3Fetch('/rest/leaderboard');
-          if (res.ok) {
-            const raw = await res.json();
-            const items = Array.isArray(raw) ? raw : (raw?.items || raw?.entries || raw?.data || []);
-            if (Array.isArray(items) && items.length > 0) {
-              return items.sort((a, b) => (b.apexScore || b.apex_score || 0) - (a.apexScore || a.apex_score || 0));
-            }
-          }
-        } catch (err) {
-          console.warn('Gen 3 LeaderboardEntry.list fallback to demo data:', err.message);
-        }
-      } else if (this.isConfigured && this.outputs?.data?.url) {
-        try {
-          const data = await this.graphql(
-            `query ListLeaderboardEntries {
-              listLeaderboardEntries {
-                items {
-                  id
-                  username
-                  githubScore
-                  leetcodeScore
-                  hackerrankScore
-                  tryhackmeScore
-                  apexScore
-                  updatedAt
-                }
+      return this.dedupeRequest('leaderboard', async () => {
+        if (this.mode === 'amplify-gen3') {
+          try {
+            const res = await this.gen3Fetch('/rest/leaderboard');
+            if (res.ok) {
+              const raw = await res.json();
+              const items = Array.isArray(raw) ? raw : (raw?.items || raw?.entries || raw?.data || []);
+              if (Array.isArray(items) && items.length > 0) {
+                return items.sort((a, b) => (b.apexScore || b.apex_score || 0) - (a.apexScore || a.apex_score || 0));
               }
-            }`,
-            {},
-            'identityPool'
-          );
-          const items = data?.listLeaderboardEntries?.items || [];
-          if (items.length > 0) {
-            return items.sort((a, b) => (b.apexScore || 0) - (a.apexScore || 0));
-          }
-        } catch (err) {
-          console.warn('Amplify LeaderboardEntry.list fallback to demo data:', err.message);
+            }
+          } catch (_) {}
+        } else if (this.isConfigured && this.outputs?.data?.url) {
+          try {
+            const data = await this.graphql(
+              `query ListLeaderboardEntries {
+                listLeaderboardEntries {
+                  items {
+                    id
+                    username
+                    githubScore
+                    leetcodeScore
+                    hackerrankScore
+                    tryhackmeScore
+                    apexScore
+                    updatedAt
+                  }
+                }
+              }`,
+              {},
+              'identityPool'
+            );
+            const items = data?.listLeaderboardEntries?.items || [];
+            if (items.length > 0) {
+              return items.sort((a, b) => (b.apexScore || 0) - (a.apexScore || 0));
+            }
+          } catch (_) {}
         }
-      }
 
-      const entries = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.leaderboard), getDefaultDemoLeaderboard());
-      return entries.sort((a, b) => (b.apexScore || 0) - (a.apexScore || 0));
+        const entries = safeJsonParse(localStorage.getItem(DEMO_STORAGE_KEYS.leaderboard), getDefaultDemoLeaderboard());
+        return entries.sort((a, b) => (b.apexScore || 0) - (a.apexScore || 0));
+      });
     }
 
     async upsertLeaderboardEntry(entry) {

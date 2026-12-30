@@ -306,15 +306,26 @@ class CompetitionModule {
   }
 
   async loadLeaderboard() {
-    if (window.apexAmplify && typeof window.apexAmplify.listLeaderboardEntries === 'function') {
-      try {
-        const items = await window.apexAmplify.listLeaderboardEntries();
-        this.leaderboardData = Array.isArray(items) ? items : [];
-      } catch (_) {
+    if (this._leaderboardPromise) {
+      return this._leaderboardPromise;
+    }
+    this._leaderboardPromise = (async () => {
+      if (window.apexAmplify && typeof window.apexAmplify.listLeaderboardEntries === 'function') {
+        try {
+          const items = await window.apexAmplify.listLeaderboardEntries();
+          this.leaderboardData = Array.isArray(items) ? items : [];
+        } catch (_) {
+          this.leaderboardData = this.getRealLocalUserOnly();
+        }
+      } else {
         this.leaderboardData = this.getRealLocalUserOnly();
       }
-    } else {
-      this.leaderboardData = this.getRealLocalUserOnly();
+    })();
+
+    try {
+      await this._leaderboardPromise;
+    } finally {
+      this._leaderboardPromise = null;
     }
 
     if (this.leaderboardData.length === 0 && (this.userProfiles.github || this.userProfiles.leetcode || this.userProfiles.tryhackme || this.userProfiles.hackerrank || this.userProfiles.codechef)) {

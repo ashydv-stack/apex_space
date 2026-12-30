@@ -386,8 +386,8 @@ class AuthManager {
             collegeDomain: this.isEduEmail(user.email) ? (user.email.split('@')[1] || '').toLowerCase() : ''
           };
 
-      this.isAdmin = meta.isAdmin || (user.role === 'admin') || ((user.email || '').toLowerCase() === 'ashydviqoo@gmail.com');
-      const resolvedBadge = this.isAdmin ? 'ADMIN' : meta.badge;
+      this.isAdmin = meta.isAdmin || (user.role === 'admin');
+      const resolvedBadge = this.isAdmin ? 'ADMIN' : (meta.isVerifiedCampus ? 'Verified Campus' : 'GLOBAL USER');
 
       this.userProfile = {
         uid: user.uid,
@@ -407,16 +407,19 @@ class AuthManager {
       this.renderAuthenticatedUI(user);
       this.closeAuthModal();
 
-      // Hydrate backend DB-backed role (e.g. 'admin' vs 'user') in Gen 3 Cloud Mode
-      if (window.apexAmplify && typeof window.apexAmplify.fetchBackendProfile === 'function' && !user._profileHydrated) {
+      // Hydrate backend DB-backed role (e.g. 'admin' vs 'user') in Gen 3 Cloud Mode (deduplicated)
+      if (window.apexAmplify && typeof window.apexAmplify.fetchBackendProfile === 'function' && !user._profileHydrated && !this._isHydratingProfile) {
+        this._isHydratingProfile = true;
         const targetEmail = (user.email || '').toLowerCase();
         window.apexAmplify.fetchBackendProfile(user).then((hydrated) => {
           if (hydrated && (hydrated.email || '').toLowerCase() === targetEmail) {
-            if (hydrated.role !== user.role || hydrated.badge !== user.badge || hydrated.isAdmin !== user.isAdmin) {
+            if (hydrated.role !== user.role || hydrated.badge !== user.badge || hydrated.isAdmin !== user.isAdmin || hydrated.idToken !== user.idToken) {
               this.handleAuthStateChanged({ ...hydrated, _profileHydrated: true });
             }
           }
-        }).catch(() => {});
+        }).catch(() => {}).finally(() => {
+          this._isHydratingProfile = false;
+        });
       }
     } else {
       this.userProfile = null;
@@ -442,8 +445,8 @@ class AuthManager {
     const photoURL = storedAvatar || user.photoURL || '';
     const isVerifiedEdu = localStorage.getItem('apex_is_verified_edu') === 'true' || (this.isEduEmail(user.email) && Boolean(user.emailVerified));
 
-    const isAdminBadge = this.isAdmin || (user.role === 'admin') || ((user.email || '').toLowerCase() === 'ashydviqoo@gmail.com');
-    const badgeLabel = isAdminBadge ? 'ADMIN' : ((this.userProfile && this.userProfile.badge) || 'Global User');
+    const isAdminBadge = this.isAdmin || (user.role === 'admin');
+    const badgeLabel = isAdminBadge ? 'ADMIN' : ((this.userProfile && this.userProfile.badge) || 'GLOBAL USER');
     const badgeColor = isAdminBadge
       ? 'background:#fbbf24;color:#000000;'
       : (badgeLabel === 'Verified Campus' ? 'background:#00e676;color:#000000;' : 'background:rgba(255,255,255,0.16);color:#ffffff;');

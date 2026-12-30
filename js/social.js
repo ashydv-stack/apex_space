@@ -258,7 +258,9 @@ class SocialModule {
       this.adminTabBtn.style.display = this.isAdminUser() ? 'inline-flex' : 'none';
     }
     this.renderRoomsList();
-    this.loadAndRenderMessages(this.activeRoomId);
+    if (!this._activeMessagesFetch) {
+      this.loadAndRenderMessages(this.activeRoomId);
+    }
   }
 
   switchSocialTab(tab) {
@@ -408,15 +410,30 @@ class SocialModule {
 
   async loadAndRenderMessages(roomId) {
     if (!this.chatMessagesContainer) return;
+    const targetRoom = roomId || 'general_lounge';
+    if (this._activeMessagesFetch && this._activeMessagesRoom === targetRoom) {
+      return this._activeMessagesFetch;
+    }
 
-    const isGlobalLounge = (roomId || 'general_lounge') === 'general_lounge';
-    const user = this.currentUser || (window.apexAmplify ? window.apexAmplify.getCurrentUser() : null);
+    this._activeMessagesRoom = targetRoom;
+    this._activeMessagesFetch = (async () => {
+      const isGlobalLounge = targetRoom === 'general_lounge';
+      const user = this.currentUser || (window.apexAmplify ? window.apexAmplify.getCurrentUser() : null);
 
-    let messages = [];
-    if (isGlobalLounge && window.apexAmplify && typeof window.apexAmplify.listChatMessages === 'function') {
-      messages = await window.apexAmplify.listChatMessages('global');
-    } else if (window.apexAmplify) {
-      messages = await window.apexAmplify.listMessages(roomId);
+      let messages = [];
+      if (isGlobalLounge && window.apexAmplify && typeof window.apexAmplify.listChatMessages === 'function') {
+        messages = await window.apexAmplify.listChatMessages('global');
+      } else if (window.apexAmplify) {
+        messages = await window.apexAmplify.listMessages(targetRoom);
+      }
+      return { messages, isGlobalLounge, user };
+    })();
+
+    let messages, isGlobalLounge, user;
+    try {
+      ({ messages, isGlobalLounge, user } = await this._activeMessagesFetch);
+    } finally {
+      this._activeMessagesFetch = null;
     }
 
     messages.sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime());

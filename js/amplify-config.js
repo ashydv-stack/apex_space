@@ -252,15 +252,24 @@
       if (this.mode !== 'amplify-gen3' || !this.backendUrl) {
         throw new Error('Amplify Gen 3 backend URL not configured.');
       }
+      const method = String(options.method || 'GET').toUpperCase();
       const headers = { Accept: 'application/json', ...(options.headers || {}) };
+      if ((method === 'POST' || method === 'PUT' || method === 'DELETE') && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
       if (this.outputs?.publishableKey) {
         headers['x-publishable-key'] = this.outputs.publishableKey;
       }
       const session = this.getCurrentUser();
-      if (session?.idToken && !headers.Authorization) {
-        headers.Authorization = `Bearer ${session.idToken}`;
+      const bearer = session?.idToken || this.outputs?.publishableKey;
+      if (bearer && !headers.Authorization) {
+        headers.Authorization = `Bearer ${bearer}`;
       }
-      const res = await fetch(`${this.backendUrl}${path}`, { ...options, headers });
+      const res = await fetch(`${this.backendUrl}${path}`, {
+        ...options,
+        credentials: 'include',
+        headers
+      });
       return res;
     }
 
@@ -697,11 +706,7 @@
       const url = `${baseUrl}/api/profile?${params.toString()}`;
 
       try {
-        const headers = { Accept: 'application/json' };
-        if (user.idToken) headers.Authorization = `Bearer ${user.idToken}`;
-        if (this.outputs.publishableKey) headers['x-publishable-key'] = this.outputs.publishableKey;
-
-        const res = await fetch(url, { headers });
+        const res = await this.gen3Fetch(`/api/profile?${params.toString()}`);
         if (!res.ok) {
           console.log('[Apex] Profile loaded:', { status: res.status, url, error: 'Non-OK response' });
           return user;

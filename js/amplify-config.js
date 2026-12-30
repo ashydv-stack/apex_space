@@ -518,7 +518,7 @@
       }
 
       if (this.mode === 'amplify-gen3') {
-        const res = await this.gen3Fetch('/api/auth/signin', {
+        const res = await this.gen3Fetch('/auth/signin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: cleanEmail, password })
@@ -638,7 +638,7 @@
       }
 
       if (this.mode === 'amplify-gen3') {
-        const res = await this.gen3Fetch('/api/auth/signup', {
+        const res = await this.gen3Fetch('/auth/signup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: cleanEmail, password, name: displayName })
@@ -740,7 +740,7 @@
         throw new Error('Email and verification code are required.');
       }
       if (this.mode === 'amplify-gen3') {
-        const res = await this.gen3Fetch('/api/auth/confirm', {
+        const res = await this.gen3Fetch('/auth/confirm', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: cleanEmail, code: cleanCode })
@@ -796,12 +796,12 @@
       if (String(user.uid || '').startsWith('demo_')) return user;
       const baseUrl = String(this.outputs.backendUrl).replace(/\/+$/, '');
       const params = new URLSearchParams();
-      if (user.uid) params.set('id', user.uid);
-      if (user.email) params.set('email', String(user.email).trim().toLowerCase());
-      const url = `${baseUrl}/api/profile?${params.toString()}`;
+      if (user.email) params.set('email', `eq.${String(user.email).trim().toLowerCase()}`);
+      else if (user.uid) params.set('id', `eq.${user.uid}`);
+      const url = `${baseUrl}/rest/user_profiles?${params.toString()}`;
 
       try {
-        const res = await this.gen3Fetch(`/api/profile?${params.toString()}`);
+        const res = await this.gen3Fetch(`/rest/user_profiles?${params.toString()}`);
         if (!res.ok) {
           console.log('[Apex] Profile loaded:', { status: res.status, url, error: 'Non-OK response' });
           return user;
@@ -859,7 +859,7 @@
       const user = this.getCurrentUser();
       if (this.mode === 'amplify-gen3') {
         try {
-          const res = await this.gen3Fetch(`/api/messages?channel=${encodeURIComponent(channel)}`);
+          const res = await this.gen3Fetch(`/rest/chat_messages?channel=eq.${encodeURIComponent(channel)}`);
           if (res.ok) {
             const raw = await res.json();
             const list = Array.isArray(raw) ? raw : (raw?.items || raw?.messages || raw?.data || []);
@@ -969,7 +969,7 @@
         }
         const headers = { Authorization: `Bearer ${user.idToken}` };
         if (this.outputs.publishableKey) { headers.apikey = this.outputs.publishableKey; headers['x-publishable-key'] = this.outputs.publishableKey; }
-        const res = await fetch(`${this.outputs.backendUrl}/api/chat/messages/${encodeURIComponent(id)}`, {
+        const res = await fetch(`${this.outputs.backendUrl}/rest/chat_messages?id=eq.${encodeURIComponent(id)}`, {
           method: 'DELETE',
           headers
         });
@@ -1022,7 +1022,7 @@
     async listMessages(roomId = 'general_lounge') {
       if (this.mode === 'amplify-gen3') {
         try {
-          const res = await this.gen3Fetch(`/api/messages?roomId=${encodeURIComponent(roomId)}`);
+          const res = await this.gen3Fetch(`/rest/chat_messages?channel=eq.${encodeURIComponent(roomId)}`);
           if (res.ok) {
             const raw = await res.json();
             const list = Array.isArray(raw) ? raw : (raw?.items || raw?.messages || raw?.data || []);
@@ -1084,7 +1084,7 @@
 
       if (this.mode === 'amplify-gen3') {
         try {
-          await this.gen3Fetch('/api/messages', {
+          await this.gen3Fetch('/rest/chat_messages', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(record)
@@ -1201,7 +1201,7 @@
     async listLeaderboardEntries() {
       if (this.mode === 'amplify-gen3') {
         try {
-          const res = await this.gen3Fetch('/api/leaderboard');
+          const res = await this.gen3Fetch('/rest/leaderboard');
           if (res.ok) {
             const raw = await res.json();
             const items = Array.isArray(raw) ? raw : (raw?.items || raw?.entries || raw?.data || []);
@@ -1274,7 +1274,7 @@
             Authorization: `Bearer ${user.idToken}`
           };
           if (this.outputs.publishableKey) { headers.apikey = this.outputs.publishableKey; headers['x-publishable-key'] = this.outputs.publishableKey; }
-          await fetch(`${this.outputs.backendUrl}/api/leaderboard/sync`, {
+          await fetch(`${this.outputs.backendUrl}/rest/leaderboard`, {
             method: 'POST',
             headers,
             body: JSON.stringify(record)
@@ -1406,7 +1406,7 @@
 
       if (this.mode === 'amplify-gen3' && user?.idToken) {
         try {
-          await this.gen3Fetch('/api/backups', {
+          await this.gen3Fetch('/rest/backups', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(record)

@@ -227,9 +227,10 @@
   class ApexAmplifyClient {
     constructor() {
       this.outputs = window.AMPLIFY_OUTPUTS || null;
-      this.isConfigured = Boolean(this.outputs && this.outputs.data && this.outputs.data.url);
-      this.mode = this.isConfigured ? 'amplify' : 'guest-demo';
-      console.log('[Apex] Cloud Mode:', !!window.AMPLIFY_OUTPUTS);
+      this.isGen3 = Boolean(this.outputs && this.outputs.version === 'gen3' && this.outputs.backendUrl);
+      this.isConfigured = Boolean(this.isGen3 || (this.outputs && this.outputs.data && this.outputs.data.url));
+      this.mode = this.isGen3 ? 'amplify-gen3' : (this.isConfigured ? 'amplify' : 'guest-demo');
+      console.log('[Apex] Cloud Mode:', !!window.AMPLIFY_OUTPUTS, `(${this.mode})`);
       this.authListeners = new Set();
       this.messageListeners = new Set();
       this.demoSeedPromise = null;
@@ -240,8 +241,9 @@
 
     configure(outputs) {
       this.outputs = outputs || null;
-      this.isConfigured = Boolean(this.outputs && this.outputs.data && this.outputs.data.url);
-      this.mode = this.isConfigured ? 'amplify' : 'guest-demo';
+      this.isGen3 = Boolean(this.outputs && this.outputs.version === 'gen3' && this.outputs.backendUrl);
+      this.isConfigured = Boolean(this.isGen3 || (this.outputs && this.outputs.data && this.outputs.data.url));
+      this.mode = this.isGen3 ? 'amplify-gen3' : (this.isConfigured ? 'amplify' : 'guest-demo');
     }
 
     ensureDemoLocalData() {

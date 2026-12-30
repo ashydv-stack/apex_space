@@ -7,6 +7,30 @@ import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
  * - Existing models (Message, LeaderboardEntry, UserBackup) retained for compatibility
  */
 const schema = a.schema({
+  UserProfile: a
+    .model({
+      id: a.id().required(),
+      email: a.string().required(),
+      displayName: a.string(),
+      role: a.enum(['user', 'admin']),
+      badge: a.string(),
+      collegeDomain: a.string(),
+      githubHandle: a.string(),
+      leetcodeHandle: a.string(),
+      hackerrankHandle: a.string(),
+      tryhackmeHandle: a.string(),
+      codechefHandle: a.string(),
+      githubRepos: a.integer().default(0),
+      githubFollowers: a.integer().default(0),
+      leetcodeSolved: a.integer().default(0),
+      apexScore: a.integer().default(0),
+      lastSyncedAt: a.datetime(),
+    })
+    .authorization((allow) => [
+      allow.owner().to(['read', 'create', 'update']),
+      allow.group('ADMINS').to(['read', 'update', 'delete']),
+    ]),
+
   ChatMessage: a
     .model({
       id: a.id().required(),

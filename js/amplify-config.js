@@ -538,17 +538,17 @@
       // Guest / Demo local session (no backend required)
       const isEdu = this.isEduEmail(cleanEmail);
       const collegeDomain = isEdu ? (cleanEmail.split('@')[1] || '').toLowerCase() : '';
-      const isDemoAdmin = cleanEmail === 'ashydviqoo@gmail.com';
       const user = {
         uid: `demo_${cleanEmail.replace(/[^a-z0-9]/g, '_').slice(0, 24)}`,
         email: cleanEmail,
         displayName: localStorage.getItem('apex_chat_handle') || cleanEmail.split('@')[0],
         photoURL: localStorage.getItem('apex_user_avatar') || '',
         emailVerified: isEdu,
-        groups: isDemoAdmin ? ['ADMINS'] : [],
-        isAdmin: isDemoAdmin,
+        role: 'user',
+        groups: [],
+        isAdmin: false,
         collegeDomain,
-        badge: isDemoAdmin ? 'Admin' : (isEdu ? 'Verified Campus' : 'Global User'),
+        badge: isEdu ? 'Verified Campus' : 'Global User',
         provider: 'local-demo'
       };
       safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, user);
@@ -604,17 +604,17 @@
       }
 
       const isEdu = this.isEduEmail(cleanEmail);
-      const isDemoAdmin = cleanEmail === 'ashydviqoo@gmail.com';
       const user = {
         uid: `demo_${cleanEmail.replace(/[^a-z0-9]/g, '_').slice(0, 24)}`,
         email: cleanEmail,
         displayName,
         photoURL: localStorage.getItem('apex_user_avatar') || '',
         emailVerified: isEdu,
-        groups: isDemoAdmin ? ['ADMINS'] : [],
-        isAdmin: isDemoAdmin,
+        role: 'user',
+        groups: [],
+        isAdmin: false,
         collegeDomain: isEdu ? (cleanEmail.split('@')[1] || '').toLowerCase() : '',
-        badge: isDemoAdmin ? 'Admin' : (isEdu ? 'Verified Campus' : 'Global User'),
+        badge: isEdu ? 'Verified Campus' : 'Global User',
         provider: 'local-demo'
       };
       if (displayName) {
@@ -656,17 +656,66 @@
 
     getUserBadgeInfo(user) {
       if (!user) {
-        return { badge: 'Guest', isAdmin: false, isVerifiedCampus: false, collegeDomain: '' };
+        return { badge: 'Guest', role: 'user', isAdmin: false, isVerifiedCampus: false, collegeDomain: '' };
       }
       const groups = Array.isArray(user.groups) ? user.groups : [];
-      const isAdmin = Boolean(user.isAdmin || groups.includes('ADMINS'));
+      const role = user.role === 'admin' || groups.includes('ADMINS') ? 'admin' : 'user';
+      const isAdmin = role === 'admin';
       const isEdu = this.isEduEmail(user.email);
       const collegeDomain = user.collegeDomain || (isEdu ? (user.email.split('@')[1] || '').toLowerCase() : '');
       const isVerifiedCampus = Boolean(isEdu && user.emailVerified);
       const badge = isAdmin
         ? 'Admin'
         : (user.badge === 'Verified Campus' || isVerifiedCampus ? 'Verified Campus' : 'Global User');
-      return { badge, isAdmin, isVerifiedCampus, collegeDomain };
+      return { badge, role, isAdmin, isVerifiedCampus, collegeDomain };
+    }
+
+    async fetchBackendProfile(user) {
+      if (!this.isGen3 || !this.outputs?.backendUrl || !user?.idToken) return user;
+      try {
+        const headers = { Authorization: `Bearer ${user.idToken}` };
+        if (this.outputs.publishableKey) headers['x-publishable-key'] = this.outputs.publishableKey;
+        const res = await fetch(`${this.outputs.backendUrl}/api/profile`, { headers });
+        if (!res.ok) return user;
+        const profile = await res.json();
+        const role = profile?.role === 'admin' ? 'admin' : (user.role || 'user');
+        const updated = {
+          ...user,
+          role,
+          isAdmin: role === 'admin',
+          badge: role === 'admin' ? 'Admin' : (profile?.badge || user.badge),
+          collegeDomain: profile?.college_domain || profile?.collegeDomain || user.collegeDomain
+        };
+        safeJsonSave(DEMO_STORAGE_KEYS.sessionUser, updated);
+        return updated;
+      } catch (_) {
+        return user;
+      }
+    }
+
+    async fetchLeetCodeStats(username) {
+      if (!username) return { solvedCount: null, error: null };
+      if (!this.isGen3 || !this.outputs?.backendUrl) {
+        return {
+          solvedCount: null,
+          error: 'LeetCode live sync requires Cloud Mode backend proxy (to avoid browser CORS). Cached stats kept.'
+        };
+      }
+      try {
+        const headers = {};
+        if (this.outputs.publishableKey) headers['x-publishable-key'] = this.outputs.publishableKey;
+        const res = await fetch(`${this.outputs.backendUrl}/api/leetcode/stats?username=${encodeURIComponent(username)}`, { headers });
+        if (!res.ok) {
+          return { solvedCount: null, error: `LeetCode proxy returned HTTP ${res.status}. Cached stats kept.` };
+        }
+        const data = await res.json();
+        const solvedCount = typeof data?.totalSolved === 'number'
+          ? data.totalSolved
+          : (typeof data?.solvedCount === 'number' ? data.solvedCount : null);
+        return { solvedCount, error: solvedCount === null ? 'No LeetCode stats returned.' : null };
+      } catch (err) {
+        return { solvedCount: null, error: `LeetCode sync unavailable (${err.message}). Cached stats kept.` };
+      }
     }
 
     // ─────────────────────────────────────────────
@@ -756,7 +805,21 @@
 
     async deleteChatMessage(id, roomId = 'general_lounge') {
       const user = this.getCurrentUser();
-      if (this.isConfigured && user?.idToken && this.getUserBadgeInfo(user).isAdmin) {
+      const meta = this.getUserBadgeInfo(user);
+      if (this.isGen3 && this.outputs?.backendUrl && user?.idToken) {
+        if (meta.role !== 'admin') {
+          throw new Error('Forbidden: only admin users can delete other messages.');
+        }
+        const headers = { Authorization: `Bearer ${user.idToken}` };
+        if (this.outputs.publishableKey) headers['x-publishable-key'] = this.outputs.publishableKey;
+        const res = await fetch(`${this.outputs.backendUrl}/api/chat/messages/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers
+        });
+        if (!res.ok) {
+          throw new Error(`Delete failed (HTTP ${res.status})`);
+        }
+      } else if (this.isConfigured && user?.idToken && meta.isAdmin) {
         try {
           await this.graphql(
             `mutation DeleteChatMessage($input: DeleteChatMessageInput!) {
@@ -995,16 +1058,34 @@
         hackerrank: entry.hackerrank || '',
         tryhackme: entry.tryhackme || '',
         codechef: entry.codechef || '',
+        avatarUrl: entry.avatarUrl || '',
         githubScore: Number(entry.githubScore) || 0,
         leetcodeScore: Number(entry.leetcodeScore) || 0,
         hackerrankScore: Number(entry.hackerrankScore) || 0,
         tryhackmeScore: Number(entry.tryhackmeScore) || 0,
         streakDays: Number(entry.streakDays) || 0,
         apexScore: Number(entry.apexScore) || 0,
+        lastSyncedAt: entry.lastSyncedAt || new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
 
-      if (this.isConfigured && this.getCurrentUser()?.idToken) {
+      const user = this.getCurrentUser();
+      if (this.isGen3 && this.outputs?.backendUrl && user?.idToken) {
+        try {
+          const headers = {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${user.idToken}`
+          };
+          if (this.outputs.publishableKey) headers['x-publishable-key'] = this.outputs.publishableKey;
+          await fetch(`${this.outputs.backendUrl}/api/leaderboard/sync`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(record)
+          });
+        } catch (err) {
+          console.warn('Gen 3 leaderboard sync stored locally:', err.message);
+        }
+      } else if (this.isConfigured && user?.idToken) {
         try {
           await this.graphql(
             `mutation CreateLeaderboardEntry($input: CreateLeaderboardEntryInput!) {

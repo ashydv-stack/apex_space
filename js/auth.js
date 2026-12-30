@@ -405,6 +405,15 @@ class AuthManager {
 
       this.renderAuthenticatedUI(user);
       this.closeAuthModal();
+
+      // Hydrate backend DB-backed role (e.g. 'admin' vs 'user') in Gen 3 Cloud Mode
+      if (window.apexAmplify && typeof window.apexAmplify.fetchBackendProfile === 'function' && user.idToken) {
+        window.apexAmplify.fetchBackendProfile(user).then((hydrated) => {
+          if (hydrated && hydrated.role !== user.role) {
+            this.handleAuthStateChanged(hydrated);
+          }
+        }).catch(() => {});
+      }
     } else {
       this.userProfile = null;
       this.isAdmin = false;
